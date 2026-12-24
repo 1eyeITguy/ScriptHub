@@ -1,0 +1,303 @@
+<!--
+    ScriptHub main window. Loaded with XamlReader; elements are wired up by x:Name in Show-ScriptHubWindow.ps1.
+    Theme + control dictionaries are merged at runtime, so every resource reference here is DynamicResource.
+-->
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ScriptHub"
+        Width="1200" Height="780" MinWidth="760" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="24"/>
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Background="{DynamicResource Brush.Toolbar}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="12,0,8,0" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnTheme" Style="{DynamicResource ToolbarButton}" Height="28"
+                            ToolTip="Toggle light/dark theme" AutomationProperties.Name="Toggle theme">
+                        <TextBlock x:Name="TxtThemeGlyph" Text="&#xE706;" FontFamily="{DynamicResource Font.Icons}" FontSize="14"/>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE943;" FontFamily="{DynamicResource Font.Icons}" FontSize="16"
+                               Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="ScriptHub" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.TextStrong}"/>
+                    <TextBlock x:Name="TxtSource" Margin="14,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis" MaxWidth="600"/>
+                    <Button x:Name="BtnRefresh" Style="{DynamicResource ToolbarButton}" Height="28" Margin="10,0,0,0"
+                            ToolTip="Refresh (F5)" AutomationProperties.Name="Refresh">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="{DynamicResource Font.Icons}" FontSize="13" VerticalAlignment="Center"/>
+                            <TextBlock Text="Refresh" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main area: tree | splitter | viewer -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ColTree" Width="300" MinWidth="200"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*" MinWidth="320"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left pane -->
+            <Border Grid.Column="0" Background="{DynamicResource Brush.Sidebar}">
+                <DockPanel>
+                    <TextBlock x:Name="TxtTreeHeader" DockPanel.Dock="Top" Margin="20,10,12,6" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
+                    <Grid>
+                        <TreeView x:Name="TreeFiles" AutomationProperties.Name="Scripts">
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                    <StackPanel Orientation="Horizontal" ToolTip="{Binding RelativePath}">
+                                        <TextBlock x:Name="Glyph" Text="&#xE8A5;" FontFamily="{DynamicResource Font.Icons}" FontSize="13"
+                                                   Width="18" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brush.Icon.Other}"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                        <!-- Badges (filled in the background for .ps1 files; see RunPanel.ps1) -->
+                                        <ItemsControl ItemsSource="{Binding TreeBadges}" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                      Focusable="False" IsTabStop="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="4,0,0,0" ToolTip="{Binding Tooltip}" Background="Transparent" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="G" Text="{Binding Glyph}" FontFamily="{DynamicResource Font.Icons}" FontSize="11"
+                                                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.Badge.Tag}"/>
+                                                        <TextBlock x:Name="L" Text="{Binding Label}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   Visibility="Collapsed" Foreground="{DynamicResource Brush.Badge.Tag}"/>
+                                                    </Grid>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Glyph}" Value="">
+                                                            <Setter TargetName="G" Property="Visibility" Value="Collapsed"/>
+                                                            <Setter TargetName="L" Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="admin">
+                                                            <Setter TargetName="G" Property="Foreground" Value="{DynamicResource Brush.Badge.Admin}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="shell">
+                                                            <Setter TargetName="L" Property="Foreground" Value="{DynamicResource Brush.Badge.Shell}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="reboot">
+                                                            <Setter TargetName="G" Property="Foreground" Value="{DynamicResource Brush.Badge.Reboot}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="readonly">
+                                                            <Setter TargetName="G" Property="Foreground" Value="{DynamicResource Brush.Badge.ReadOnly}"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <HierarchicalDataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE8B7;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Folder}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Extension}" Value=".ps1">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE756;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.PowerShell}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Extension}" Value=".md">
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Markdown}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Extension}" Value=".json">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE943;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Json}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Extension}" Value=".xml">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE943;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Xml}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Extension}" Value=".sh">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE756;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Shell}"/>
+                                        </DataTrigger>
+                                    </HierarchicalDataTemplate.Triggers>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                        <TextBlock x:Name="TxtTreeEmpty" Visibility="Collapsed" Margin="20,8" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Brush.TextMuted}"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.Name="Resize tree"/>
+
+            <!-- Right pane -->
+            <DockPanel Grid.Column="2">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource Brush.Header}" BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="0,0,0,1" Padding="16,6,10,6" MinHeight="44">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="MdModeHost" Visibility="Collapsed" Background="{DynamicResource Brush.Segment}" CornerRadius="4"
+                                    Padding="2" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="RbSource" Style="{DynamicResource SegmentButton}" GroupName="MdMode" Content="Source"
+                                                 IsChecked="True" AutomationProperties.Name="Show Markdown source"/>
+                                    <RadioButton x:Name="RbPreview" Style="{DynamicResource SegmentButton}" GroupName="MdMode" Content="Preview"
+                                                 AutomationProperties.Name="Show Markdown preview"/>
+                                </StackPanel>
+                            </Border>
+                            <Button x:Name="BtnCopy" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False"
+                                    ToolTip="Copy the whole file (Ctrl+C with nothing selected)" AutomationProperties.Name="Copy file">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8C8;" FontFamily="{DynamicResource Font.Icons}" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Copy" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="TxtFilePath" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextStrong}"
+                                           TextTrimming="CharacterEllipsis" Text="No file selected" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtFileSize" Margin="10,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.TextMuted}"/>
+                                <TextBlock x:Name="TxtFileNotice" Margin="10,0,0,0" VerticalAlignment="Center" FontStyle="Italic"
+                                           Foreground="{DynamicResource Brush.TextMuted}"/>
+                            </StackPanel>
+                            <!-- Badges + .SYNOPSIS for scripts -->
+                            <DockPanel x:Name="MetaRow" Visibility="Collapsed" Margin="0,4,0,0" LastChildFill="True">
+                                <StackPanel x:Name="PnlBadges" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtSynopsis" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Brush.TextMuted}"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Run bar (SPEC 7) -->
+                <Border x:Name="RunBar" DockPanel.Dock="Bottom" Background="{DynamicResource Brush.RunBar}"
+                        BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="16,7,10,7">
+                    <DockPanel LastChildFill="True">
+                        <Button x:Name="BtnRun" DockPanel.Dock="Right" Style="{DynamicResource AccentButton}" MinWidth="92" Height="30"
+                                IsEnabled="False" ToolTipService.ShowOnDisabled="True" ToolTip="Select a .ps1 script to run it" AutomationProperties.Name="Run script">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" FontFamily="{DynamicResource Font.Icons}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="Run" Margin="7,0,2,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <!-- Options wrap when the pane is narrow; the status line shows only when there is something to say -->
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <WrapPanel x:Name="RunOptions" Orientation="Horizontal" IsEnabled="False">
+                                <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                                    <TextBlock Text="Run in" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Border Background="{DynamicResource Brush.Segment}" CornerRadius="4" Padding="2">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="RbShellPwsh" Style="{DynamicResource SegmentButton}" GroupName="RunShell"
+                                                         Content="PowerShell 7" AutomationProperties.Name="Run in PowerShell 7"/>
+                                            <RadioButton x:Name="RbShellWinPS" Style="{DynamicResource SegmentButton}" GroupName="RunShell"
+                                                         Content="Windows PowerShell 5.1" AutomationProperties.Name="Run in Windows PowerShell 5.1"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <CheckBox x:Name="ChkElevated" Content="Run elevated" Margin="0,2,0,2" IsChecked="True"
+                                          AutomationProperties.Name="Run elevated"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtRunStatus" Margin="0,4,0,0" Visibility="Collapsed" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Brush.TextMuted}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Parameter form (SPEC 16.1a), built in code from the script's param() block -->
+                <Border x:Name="ParamHost" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="{DynamicResource Brush.RunBar}"
+                        BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="8,4,10,4" LastChildFill="False">
+                            <Button x:Name="BtnParamToggle" DockPanel.Dock="Left" Style="{DynamicResource ToolbarButton}" Height="26"
+                                    ToolTip="Show or hide the parameters" AutomationProperties.Name="Toggle parameters">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="TxtParamChevron" Text="&#xE70D;" FontFamily="{DynamicResource Font.Icons}" FontSize="10"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtParamHeader" Text="Parameters" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel x:Name="ParamSetHost" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                                <TextBlock Text="Parameter set" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="CmbParamSet" MinWidth="160" AutomationProperties.Name="Parameter set"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ScrollViewer x:Name="ParamScroll" MaxHeight="240" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Padding="18,0,16,10" Focusable="False">
+                            <Grid x:Name="GridParams"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <Grid Background="{DynamicResource Brush.Editor}">
+                    <!-- Highlighted code: line-number gutter (scroll-synced) + read-only RichTextBox -->
+                    <Grid x:Name="CodeView" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- Same FlowDocument engine as the code, so line positions match exactly at any DPI -->
+                        <RichTextBox x:Name="RtbGutter" Grid.Column="0" Style="{DynamicResource CodeRichTextBox}"
+                                     VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden"
+                                     IsHitTestVisible="False" Focusable="False" IsTabStop="False"
+                                     AutomationProperties.Name="Line numbers"/>
+                        <RichTextBox x:Name="RtbCode" Grid.Column="1" Style="{DynamicResource CodeRichTextBox}"
+                                     AutomationProperties.Name="Code"/>
+                    </Grid>
+                    <!-- Plain text for files above the highlighting limit -->
+                    <TextBox x:Name="TxtCode" Style="{DynamicResource CodeTextBox}" AutomationProperties.Name="File content"
+                             Visibility="Collapsed"/>
+                    <!-- Markdown preview -->
+                    <FlowDocumentScrollViewer x:Name="MdPreview" Style="{DynamicResource PreviewViewer}" Visibility="Collapsed"
+                                              AutomationProperties.Name="Markdown preview"/>
+                    <TextBlock x:Name="TxtViewerMessage" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                               TextAlignment="Center" Margin="24" Foreground="{DynamicResource Brush.TextMuted}"
+                               Text="Select a file in the tree to view it."/>
+                    <!-- Toast -->
+                    <Border x:Name="Toast" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
+                            Background="{DynamicResource Brush.Toast}" BorderBrush="{DynamicResource Brush.ToolTipBorder}" BorderThickness="1"
+                            CornerRadius="4" Padding="14,6" IsHitTestVisible="False">
+                        <TextBlock x:Name="TxtToast" Foreground="{DynamicResource Brush.Text}"/>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Grid>
+
+        <!-- Status bar -->
+        <Border Grid.Row="2" Background="{DynamicResource Brush.StatusBar}">
+            <StackPanel Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center">
+                <StackPanel.Resources>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Brush.StatusBarText}"/>
+                        <Setter Property="FontSize" Value="12"/>
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                    </Style>
+                </StackPanel.Resources>
+                <TextBlock x:Name="TxtStatusCount"/>
+                <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
+                <TextBlock x:Name="TxtStatusSource"/>
+                <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
+                <TextBlock x:Name="TxtStatusVersion"/>
+                <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
+                <TextBlock x:Name="TxtStatusShell"/>
+                <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
+                <TextBlock x:Name="TxtStatusElevated"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

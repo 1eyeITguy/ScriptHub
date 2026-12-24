@@ -1,0 +1,7 @@
+{
+  "name": "sample",
+  "enabled": true,
+  "retries": 3,
+  "servers": ["dc01", "dc02"],
+  "proxy": null
+}

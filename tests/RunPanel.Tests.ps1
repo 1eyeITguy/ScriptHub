@@ -1,0 +1,74 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
+# Phase 3 WPF smoke tests: the XAML loads with the themes, and the confirmation dialog and badge pills build.
+# Needs an STA thread (pwsh and powershell.exe both default to STA); skipped otherwise.
+
+BeforeAll {
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    Import-Module (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psd1') -Force
+    $script:IsSta = ([System.Threading.Thread]::CurrentThread.GetApartmentState() -eq [System.Threading.ApartmentState]::STA)
+    if ($script:IsSta) { Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml }
+}
+
+AfterAll {
+    Remove-Module ScriptHub -Force -ErrorAction SilentlyContinue
+}
+
+Describe 'Run UI (WPF)' {
+    It 'loads the main window with every Run element, in <Theme>' -ForEach @(@{ Theme = 'Dark' }, @{ Theme = 'Light' }) {
+        if (-not $script:IsSta) { Set-ItResult -Skipped -Because 'WPF needs an STA thread'; return }
+        $missing = InModuleScope ScriptHub -Parameters @{ Theme = $Theme } {
+            param($Theme)
+            $window = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot 'UI\MainWindow.xaml')
+            Initialize-ScriptHubResourceDictionary -Window $window -Theme $Theme
+            $names = 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated', 'TxtRunStatus', 'ParamHost',
+            'BtnParamToggle', 'TxtParamChevron', 'TxtParamHeader', 'ParamSetHost', 'CmbParamSet', 'ParamScroll', 'GridParams',
+            'MetaRow', 'PnlBadges', 'TxtSynopsis'
+            @($names | Where-Object { $null -eq $window.FindName($_) })
+            foreach ($key in 'BadgePill', 'FormTextBox', 'Brush.Badge.Admin', 'Brush.Error', 'Brush.Popup', 'Brush.RunBar') {
+                if ($null -eq $window.TryFindResource($key)) { "resource:$key" }
+            }
+        }
+        $missing | Should -BeNullOrEmpty
+    }
+
+    It 'loads the confirmation dialog with its named parts' {
+        if (-not $script:IsSta) { Set-ItResult -Skipped -Because 'WPF needs an STA thread'; return }
+        $missing = InModuleScope ScriptHub {
+            $dialog = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot 'UI\ConfirmRun.xaml')
+            Initialize-ScriptHubResourceDictionary -Window $dialog -Theme 'Dark'
+            $grid = $dialog.FindName('GridConfirmInfo')
+            Add-ScriptHubInfoRow -Grid $grid -Label 'SHA256' -Value ('A' * 64) -Monospace
+            if ($grid.Children.Count -ne 2) { 'info row' }
+            @('TxtConfirmTitle', 'TxtConfirmSubtitle', 'WarnHost', 'TxtConfirmWarning', 'ChkDontAsk', 'BtnConfirmRun', 'BtnCancel' |
+                    Where-Object { $null -eq $dialog.FindName($_) })
+        }
+        $missing | Should -BeNullOrEmpty
+    }
+
+    It 'builds a badge pill for every badge kind' {
+        if (-not $script:IsSta) { Set-ItResult -Skipped -Because 'WPF needs an STA thread'; return }
+        $texts = InModuleScope ScriptHub {
+            $info = Get-ScriptHubScriptInfo -Text "#Requires -RunAsAdministrator`n#Requires -Version 7.0`n# scripthub: tags=reboot,readonly,custom`n'x'"
+            foreach ($badge in $info.Badges) {
+                $pill = Build-ScriptHubBadgePill -Badge $badge
+                $pill.Child.Children[$pill.Child.Children.Count - 1].Text
+            }
+        }
+        $texts | Should -Be @('Admin', 'PS 7+', 'Reboot', 'Read-only', 'custom')
+    }
+
+    It 'gives .ps1 tree nodes a raw (bindable) badge collection' {
+        if (-not $script:IsSta) { Set-ItResult -Skipped -Because 'WPF needs an STA thread'; return }
+        $fixture = Join-Path (Split-Path -Parent $PSScriptRoot) 'tests\fixtures\sample-scripts'
+        $result = InModuleScope ScriptHub -Parameters @{ Fixture = $fixture } {
+            param($Fixture)
+            $tree = Get-ScriptTree -Root $Fixture
+            $nodes = @(Add-ScriptHubTreeBadgeSlot -Tree $tree)
+            $value = $nodes[0].PSObject.Properties['TreeBadges'].Value
+            [pscustomobject]@{ Count = $nodes.Count; IsRaw = ($value -is [System.Collections.IEnumerable] -and $value -isnot [psobject]); Type = $value.GetType().Name }
+        }
+        $result.Count | Should -BeGreaterThan 5
+        $result.Type | Should -Match 'ObservableCollection'
+        $result.IsRaw | Should -BeTrue
+    }
+}

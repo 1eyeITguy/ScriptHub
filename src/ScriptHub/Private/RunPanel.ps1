@@ -1,0 +1,685 @@
+# Run bar, parameter form, badges and the run confirmation (SPEC 7, 16.1, 16.1a). WPF side.
+# The decisions (defaults, value conversion, wrapper, history) live in Invoke-ScriptHubRun.ps1 (WPF-free).
+# Uses $script:UI (see Show-ScriptHubWindow.ps1).
+
+$script:BadgeBrush = @{
+    admin    = 'Brush.Badge.Admin'
+    shell    = 'Brush.Badge.Shell'
+    reboot   = 'Brush.Badge.Reboot'
+    readonly = 'Brush.Badge.ReadOnly'
+    tag      = 'Brush.Badge.Tag'
+}
+
+# ---------------------------------------------------------------- metadata cache + tree badges
+
+function Get-ScriptHubCachedScriptInfo {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory = $true)][string]$Key,
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text,
+        [string]$Path
+    )
+
+    $cache = $script:UI.MetaCache
+    if ($cache.ContainsKey($Key)) { return $cache[$Key] }
+    $meta = Get-ScriptHubScriptInfo -Text $Text -Path $Path
+    $cache[$Key] = $meta
+    return $meta
+}
+
+function Add-ScriptHubTreeBadgeSlot {
+    # Gives every .ps1 node an observable badge list before the tree is bound, so badges found later
+    # by the background scan appear without rebuilding the tree. Returns the .ps1 nodes.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][pscustomobject]$Tree)
+
+    foreach ($node in @(Get-ScriptTreeNode -Tree $Tree -FilesOnly)) {
+        if ($node.Extension -ne '.ps1') { continue }
+        if (-not $node.PSObject.Properties['TreeBadges']) {
+            # Store the raw collection: a PSObject wrapper (what New-Object/Add-Member would store) is not
+            # IEnumerable to WPF, so ItemsSource would silently show nothing.
+            $collection = [System.Collections.ObjectModel.ObservableCollection[object]]::new()
+            $node.PSObject.Properties.Add((New-Object System.Management.Automation.PSNoteProperty -ArgumentList 'TreeBadges', $collection.PSObject.BaseObject))
+        }
+        $node
+    }
+}
+
+function Invoke-ScriptHubBadgeScan {
+    # Queues every .ps1 for metadata parsing at idle priority (SPEC 16.1: "in the background for the whole tree").
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Nodes)
+
+    $ui = $script:UI
+    $queue = New-Object 'System.Collections.Generic.Queue[object]'
+    foreach ($node in $Nodes) { $queue.Enqueue($node) }
+    $ui.BadgeQueue = $queue
+    if (-not $ui.BadgeScanScheduled -and $queue.Count -gt 0) {
+        $ui.BadgeScanScheduled = $true
+        $null = $ui.Window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action] {
+                try { Invoke-ScriptHubBadgeScanStep } catch { Write-Verbose "Badge scan stopped: $($_.Exception.Message)" }
+            })
+    }
+}
+
+function Invoke-ScriptHubBadgeScanStep {
+    # Parses files for ~40 ms, then yields to the UI and continues at the next idle moment.
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($null -eq $ui) { return }
+    $ui.BadgeScanScheduled = $false
+    $queue = $ui.BadgeQueue
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($queue.Count -gt 0 -and $watch.ElapsedMilliseconds -lt 40) {
+        $node = $queue.Dequeue()
+        try {
+            if ($node.Size -gt 1MB) { continue }
+            $stamp = [System.IO.File]::GetLastWriteTimeUtc($node.FullPath).Ticks
+            $key = '{0}|{1}' -f $node.FullPath, $stamp
+            $meta = $null
+            if ($ui.MetaCache.ContainsKey($key)) { $meta = $ui.MetaCache[$key] }
+            else {
+                $content = Get-ScriptHubFileText -Path $node.FullPath
+                if ($content.IsBinary) { continue }
+                $meta = Get-ScriptHubCachedScriptInfo -Key $key -Text $content.Text -Path $node.FullPath
+            }
+            Sync-ScriptHubTreeBadge -Node $node -Metadata $meta
+        }
+        catch { Write-Verbose "Could not read badges for $($node.RelativePath): $($_.Exception.Message)" }
+    }
+    if ($queue.Count -gt 0) {
+        $ui.BadgeScanScheduled = $true
+        $null = $ui.Window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action] {
+                try { Invoke-ScriptHubBadgeScanStep } catch { Write-Verbose "Badge scan stopped: $($_.Exception.Message)" }
+            })
+    }
+}
+
+function Sync-ScriptHubTreeBadge {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]$Node,
+        [Parameter(Mandatory = $true)][pscustomobject]$Metadata
+    )
+
+    if (-not $Node.PSObject.Properties['TreeBadges']) { return }
+    $list = $Node.TreeBadges
+    $list.Clear()
+    foreach ($badge in @($Metadata.Badges)) {
+        if ($badge.Kind -eq 'tag') { continue }   # custom tags only show as pills in the header
+        $label = ''
+        if (-not $badge.Glyph) { $label = $(if ($badge.Name -eq 'PS 7+') { 'PS7' } else { '5.1' }) }
+        $list.Add([pscustomobject]@{ Kind = $badge.Kind; Glyph = [string]$badge.Glyph; Label = $label; Tooltip = $badge.Tooltip })
+    }
+}
+
+function Build-ScriptHubBadgePill {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][pscustomobject]$Badge)
+
+    $brushKey = $script:BadgeBrush['tag']
+    if ($script:BadgeBrush.ContainsKey([string]$Badge.Kind)) { $brushKey = $script:BadgeBrush[[string]$Badge.Kind] }
+
+    $border = New-Object System.Windows.Controls.Border
+    $border.SetResourceReference([System.Windows.FrameworkElement]::StyleProperty, 'BadgePill')
+    $border.ToolTip = $Badge.Tooltip
+    [System.Windows.Automation.AutomationProperties]::SetName($border, [string]$Badge.Name)
+    $panel = New-Object System.Windows.Controls.StackPanel
+    $panel.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+    if ($Badge.Glyph) {
+        $glyph = New-Object System.Windows.Controls.TextBlock
+        $glyph.Text = $Badge.Glyph
+        $glyph.FontSize = 10
+        $glyph.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 0, 5, 0
+        $glyph.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $glyph.SetResourceReference([System.Windows.Controls.TextBlock]::FontFamilyProperty, 'Font.Icons')
+        $glyph.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $brushKey)
+        $null = $panel.Children.Add($glyph)
+    }
+    $text = New-Object System.Windows.Controls.TextBlock
+    $text.Text = $Badge.Name
+    $text.FontSize = 11
+    $text.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $text.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $brushKey)
+    $null = $panel.Children.Add($text)
+    $border.Child = $panel
+    return $border
+}
+
+# ---------------------------------------------------------------- run panel
+
+function Clear-ScriptHubRunPanel {
+    [CmdletBinding()]
+    param([string]$Message = '')
+
+    $ui = $script:UI
+    $ui.CurrentMeta = $null
+    $ui.RunDefaults = $null
+    $ui.MetaRow.Visibility = [System.Windows.Visibility]::Collapsed
+    $ui.PnlBadges.Children.Clear()
+    $ui.TxtSynopsis.Text = ''
+    $ui.ParamHost.Visibility = [System.Windows.Visibility]::Collapsed
+    $ui.GridParams.Children.Clear()
+    $ui.ParamControls.Clear()
+    $ui.RunOptions.IsEnabled = $false
+    $ui.BtnRun.IsEnabled = $false
+    Set-ScriptHubRunStatus -Message $Message -BrushKey 'Brush.TextMuted'
+}
+
+function Set-ScriptHubRunStatus {
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Sets a label in the window.')]
+    param([AllowEmptyString()][string]$Message, [string]$BrushKey = 'Brush.TextMuted')
+
+    $ui = $script:UI
+    $ui.TxtRunStatus.Text = $Message
+    $ui.TxtRunStatus.ToolTip = $(if ($Message) { $Message } else { $null })
+    $ui.TxtRunStatus.Visibility = $(if ($Message) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+    $ui.TxtRunStatus.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $BrushKey)
+
+    # Hovering a disabled Run button says why (ToolTipService.ShowOnDisabled is set in the XAML).
+    if ($ui.BtnRun.IsEnabled) { $ui.BtnRun.ToolTip = 'Run this script in a new window (Ctrl+Enter)' }
+    elseif ($Message) { $ui.BtnRun.ToolTip = $Message }
+    else { $ui.BtnRun.ToolTip = 'Select a .ps1 script to run it' }
+}
+
+function Sync-ScriptHubRunPanel {
+    # Called (deferred) after a file is selected: header badges/synopsis, Run bar defaults, parameter form.
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    $current = $ui.Current
+    if ($null -eq $current) { return }
+    if ($current.Node.Extension -ne '.ps1') {
+        Clear-ScriptHubRunPanel -Message 'Only PowerShell scripts (.ps1) can be run.'
+        return
+    }
+
+    $meta = Get-ScriptHubCachedScriptInfo -Key $current.CacheKey -Text $current.Text -Path $current.Node.FullPath
+    $ui.CurrentMeta = $meta
+    Sync-ScriptHubTreeBadge -Node $current.Node -Metadata $meta
+
+    # Header: badges + synopsis
+    $ui.PnlBadges.Children.Clear()
+    foreach ($badge in @($meta.Badges)) { $null = $ui.PnlBadges.Children.Add((Build-ScriptHubBadgePill -Badge $badge)) }
+    $synopsis = ($meta.Synopsis -replace '\s+', ' ').Trim()
+    $ui.TxtSynopsis.Text = $synopsis
+    $tip = $meta.Description
+    if (-not $tip) { $tip = $synopsis }
+    $ui.TxtSynopsis.ToolTip = $(if ($tip) { $tip } else { $null })
+    $hasMeta = ($synopsis -or @($meta.Badges).Count -gt 0)
+    $ui.MetaRow.Visibility = $(if ($hasMeta) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+
+    # Run bar defaults
+    $defaults = Get-ScriptHubRunDefault -Metadata $meta -Environment $ui.Environment -RememberedShell ([string]$ui.Settings.RunShell)
+    $ui.RunDefaults = $defaults
+    $ui.SuppressRunEvents = $true
+    try {
+        $ui.RbShellPwsh.IsEnabled = $defaults.PwshAvailable
+        $ui.RbShellPwsh.ToolTip = $(if ($defaults.PwshAvailable) { $ui.Environment.PwshPath } else { 'PowerShell 7 (pwsh.exe) is not installed' })
+        $ui.RbShellPwsh.IsChecked = ($defaults.Shell -eq 'pwsh')
+        $ui.RbShellWinPS.IsChecked = ($defaults.Shell -eq 'powershell')
+        $ui.ChkElevated.IsChecked = $defaults.Elevate
+        $ui.ChkElevated.IsEnabled = -not $defaults.ElevationLocked
+        if ($ui.Environment.IsSystem) { $ui.ChkElevated.ToolTip = 'ScriptHub runs as SYSTEM, so scripts run as SYSTEM too.' }
+        elseif ($defaults.ElevationLocked) { $ui.ChkElevated.ToolTip = 'ScriptHub is already elevated, so scripts run elevated too.' }
+        else { $ui.ChkElevated.ToolTip = 'Start the script with administrator rights (UAC prompt).' }
+    }
+    finally { $ui.SuppressRunEvents = $false }
+    $ui.RunOptions.IsEnabled = $true
+
+    Build-ScriptHubParameterForm
+    Sync-ScriptHubRunState
+}
+
+function Get-ScriptHubFormState {
+    # Per-script form values for this session (SPEC 16.1a: remembers last values per script).
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    $path = $ui.Current.Node.RelativePath
+    if (-not $ui.FormState.ContainsKey($path)) {
+        $ui.FormState[$path] = @{ Set = $ui.CurrentMeta.DefaultParameterSet; Values = @{} }
+    }
+    return $ui.FormState[$path]
+}
+
+function Build-ScriptHubParameterForm {
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    $meta = $ui.CurrentMeta
+    $grid = $ui.GridParams
+    $grid.Children.Clear()
+    $grid.RowDefinitions.Clear()
+    $grid.ColumnDefinitions.Clear()
+    $ui.ParamControls.Clear()
+
+    if ($null -eq $meta -or @($meta.Parameters).Count -eq 0) {
+        $ui.ParamHost.Visibility = [System.Windows.Visibility]::Collapsed
+        return
+    }
+    $ui.ParamHost.Visibility = [System.Windows.Visibility]::Visible
+    $state = Get-ScriptHubFormState
+
+    # Parameter set chooser
+    $ui.SuppressRunEvents = $true
+    try {
+        if (@($meta.ParameterSets).Count -ge 2) {
+            $ui.CmbParamSet.Items.Clear()
+            foreach ($set in $meta.ParameterSets) { $null = $ui.CmbParamSet.Items.Add($set) }
+            if ($meta.ParameterSets -notcontains $state.Set) { $state.Set = $meta.DefaultParameterSet }
+            $ui.CmbParamSet.SelectedItem = $state.Set
+            $ui.ParamSetHost.Visibility = [System.Windows.Visibility]::Visible
+        }
+        else {
+            $ui.ParamSetHost.Visibility = [System.Windows.Visibility]::Collapsed
+        }
+    }
+    finally { $ui.SuppressRunEvents = $false }
+
+    $labelColumn = New-Object System.Windows.Controls.ColumnDefinition
+    $labelColumn.Width = [System.Windows.GridLength]::Auto
+    $labelColumn.MaxWidth = 240
+    $inputColumn = New-Object System.Windows.Controls.ColumnDefinition
+    $inputColumn.Width = New-Object System.Windows.GridLength -ArgumentList 1, ([System.Windows.GridUnitType]::Star)
+    $inputColumn.MaxWidth = 620
+    $grid.ColumnDefinitions.Add($labelColumn)
+    $grid.ColumnDefinitions.Add($inputColumn)
+
+    $entries = @(Get-ScriptHubParameterForSet -Parameters @($meta.Parameters) -ParameterSet $state.Set)
+    $required = @($entries | Where-Object { $_.Mandatory -and $_.Parameter.Kind -ne 'secure' -and $_.Parameter.Kind -ne 'unsupported' }).Count
+    $ui.TxtParamHeader.Text = $(if ($required -gt 0) { 'Parameters ({0}, {1} required)' -f $entries.Count, $required } else { 'Parameters ({0})' -f $entries.Count })
+    Sync-ScriptHubParamPanelState
+
+    $row = 0
+    foreach ($entry in $entries) {
+        $parameter = $entry.Parameter
+        $grid.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = [System.Windows.GridLength]::Auto }))
+
+        $tip = $parameter.Help
+        $typeText = '[{0}]' -f $parameter.TypeName
+        $tip = $(if ($tip) { "{0}`n{1}" -f $tip, $typeText } else { $typeText })
+
+        # Label: Name, plus a red * when mandatory
+        $label = New-Object System.Windows.Controls.TextBlock
+        $label.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 4, 16, 4
+        $label.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $label.ToolTip = $tip
+        $label.Inlines.Add((New-Object System.Windows.Documents.Run -ArgumentList $parameter.Name))
+        if ($entry.Mandatory) {
+            $star = New-Object System.Windows.Documents.Run -ArgumentList ' *'
+            $star.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'Brush.Error')
+            $label.Inlines.Add($star)
+        }
+        [System.Windows.Controls.Grid]::SetRow($label, $row)
+        $null = $grid.Children.Add($label)
+
+        $control = Build-ScriptHubParameterControl -Parameter $parameter -Mandatory $entry.Mandatory -State $state
+        $control.Element.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 3, 0, 3
+        if ($control.Element -is [System.Windows.Controls.TextBox] -and $control.Element.AcceptsReturn) {
+            $label.VerticalAlignment = [System.Windows.VerticalAlignment]::Top
+        }
+        $control.Element.ToolTip = $tip
+        [System.Windows.Automation.AutomationProperties]::SetName($control.Element, $parameter.Name)
+        [System.Windows.Controls.Grid]::SetRow($control.Element, $row)
+        [System.Windows.Controls.Grid]::SetColumn($control.Element, 1)
+        $null = $grid.Children.Add($control.Element)
+        if ($control.Input) {
+            $ui.ParamControls.Add([pscustomobject]@{ Name = $parameter.Name; Kind = $parameter.Kind; Control = $control.Input; HasEmptyItem = $control.HasEmptyItem })
+        }
+        $row++
+    }
+}
+
+function Build-ScriptHubParameterControl {
+    # Returns @{ Element (what goes in the grid); Input (the control to read, or $null); HasEmptyItem }.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][pscustomobject]$Parameter,
+        [bool]$Mandatory,
+        [Parameter(Mandatory = $true)][hashtable]$State
+    )
+
+    $name = $Parameter.Name
+    $saved = $null
+    $hasSaved = $State.Values.ContainsKey($name)
+    if ($hasSaved) { $saved = $State.Values[$name] }
+    $defaultText = $Parameter.DefaultText
+    $result = @{ Element = $null; Input = $null; HasEmptyItem = $false }
+
+    switch ($Parameter.Kind) {
+        { $_ -eq 'switch' -or $_ -eq 'bool' } {
+            $check = New-Object System.Windows.Controls.CheckBox
+            $check.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
+            $check.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+            if ($hasSaved) { $check.IsChecked = [bool]$saved } else { $check.IsChecked = ($Parameter.DefaultValue -eq $true) }
+            $check.Add_Click({ try { Sync-ScriptHubRunState } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
+            $result.Element = $check
+            $result.Input = $check
+        }
+        'choice' {
+            $combo = New-Object System.Windows.Controls.ComboBox
+            $combo.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
+            $combo.MinWidth = 200
+            if (-not $Mandatory) {
+                $emptyText = '(not set)'
+                if ($null -ne $Parameter.DefaultValue -and [string]$Parameter.DefaultValue -ne '') { $emptyText = '(default: {0})' -f $Parameter.DefaultValue }
+                $null = $combo.Items.Add($emptyText)
+                $result.HasEmptyItem = $true
+            }
+            foreach ($choice in $Parameter.Choices) { $null = $combo.Items.Add($choice) }
+            $combo.Tag = 'Choose...'
+            if ($hasSaved -and $null -ne $saved -and $Parameter.Choices -contains [string]$saved) { $combo.SelectedItem = [string]$saved }
+            elseif ($result.HasEmptyItem) { $combo.SelectedIndex = 0 }
+            elseif ($null -ne $Parameter.DefaultValue -and $Parameter.Choices -contains [string]$Parameter.DefaultValue) { $combo.SelectedItem = [string]$Parameter.DefaultValue }
+            $combo.Add_SelectionChanged({ try { Sync-ScriptHubRunState } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
+            $result.Element = $combo
+            $result.Input = $combo
+        }
+        { $_ -eq 'secure' -or $_ -eq 'unsupported' } {
+            $note = New-Object System.Windows.Controls.TextBlock
+            if ($Mandatory) { $note.Text = 'Will prompt in the run window' }
+            elseif ($Parameter.Kind -eq 'secure') { $note.Text = 'Not set from here (optional; the script runs without it)' }
+            else { $note.Text = ('[{0}] can''t be set from here (optional; not passed)' -f $Parameter.TypeName) }
+            $note.FontStyle = [System.Windows.FontStyles]::Italic
+            $note.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+            $note.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'Brush.TextMuted')
+            $result.Element = $note
+        }
+        default {
+            $box = New-Object System.Windows.Controls.TextBox
+            $box.SetResourceReference([System.Windows.FrameworkElement]::StyleProperty, 'FormTextBox')
+            $placeholder = switch ($Parameter.Kind) {
+                'int' { 'Whole number' }
+                'double' { 'Number' }
+                'datetime' { 'Date, e.g. 2026-12-24 or 2026-12-24 14:30' }
+                'stringArray' { 'One item per line' }
+                default { $(if ($Mandatory) { 'Required' } else { '' }) }
+            }
+            if ($defaultText) { $placeholder = 'Default: ' + $defaultText }
+            $box.Tag = $placeholder
+            if ($Parameter.Kind -eq 'stringArray') {
+                $box.AcceptsReturn = $true
+                $box.MinHeight = 58
+                $box.MaxHeight = 120
+                $box.VerticalContentAlignment = [System.Windows.VerticalAlignment]::Top
+                $box.VerticalScrollBarVisibility = [System.Windows.Controls.ScrollBarVisibility]::Auto
+            }
+            if ($hasSaved -and $null -ne $saved) { $box.Text = [string]$saved }
+            $box.Add_TextChanged({ try { Sync-ScriptHubRunState } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
+            $result.Element = $box
+            $result.Input = $box
+        }
+    }
+    return $result
+}
+
+function Get-ScriptHubFormRawValue {
+    # Reads the form controls: bools for toggles, strings (or $null) for the rest.
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    $values = @{}
+    foreach ($entry in $script:UI.ParamControls) {
+        $control = $entry.Control
+        switch ($entry.Kind) {
+            { $_ -eq 'switch' -or $_ -eq 'bool' } { $values[$entry.Name] = [bool]$control.IsChecked }
+            'choice' {
+                if ($control.SelectedIndex -lt 0 -or ($entry.HasEmptyItem -and $control.SelectedIndex -eq 0)) { $values[$entry.Name] = $null }
+                else { $values[$entry.Name] = [string]$control.SelectedItem }
+            }
+            default { $values[$entry.Name] = $control.Text }
+        }
+    }
+    return $values
+}
+
+function Sync-ScriptHubRunState {
+    # Validates the form and enables Run only when every mandatory value is filled and every value parses.
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($null -eq $ui -or $null -eq $ui.CurrentMeta) { return }
+    $state = Get-ScriptHubFormState
+    $raw = Get-ScriptHubFormRawValue
+    foreach ($key in $raw.Keys) { $state.Values[$key] = $raw[$key] }
+
+    $check = Get-ScriptHubRunParameter -Metadata $ui.CurrentMeta -ParameterSet $state.Set -Values $state.Values
+    foreach ($entry in $ui.ParamControls) {
+        if ($entry.Control -isnot [System.Windows.Controls.TextBox]) { continue }
+        if ($check.Errors.Contains($entry.Name)) {
+            $entry.Control.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'Brush.Error')
+        }
+        elseif ($check.Missing -contains $entry.Name) {
+            # Empty required field: make it easy to find (it may be scrolled out of view of the status line).
+            $entry.Control.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'Brush.Warning')
+        }
+        else {
+            $entry.Control.ClearValue([System.Windows.Controls.Control]::BorderBrushProperty)
+        }
+    }
+    $ui.BtnRun.IsEnabled = $check.IsValid
+
+    if ($check.Errors.Count -gt 0) {
+        $first = @($check.Errors.Keys)[0]
+        Set-ScriptHubRunStatus -Message ('{0} needs a {1}' -f $first, $check.Errors[$first]) -BrushKey 'Brush.Error'
+    }
+    elseif ($check.Missing.Count -gt 0) {
+        Set-ScriptHubRunStatus -Message ('Required: {0}' -f ($check.Missing -join ', ')) -BrushKey 'Brush.Warning'
+    }
+    elseif ($ui.RunDefaults -and $ui.RunDefaults.Note) {
+        Set-ScriptHubRunStatus -Message $ui.RunDefaults.Note -BrushKey 'Brush.Warning'
+    }
+    elseif ($check.Prompted.Count -gt 0) {
+        Set-ScriptHubRunStatus -Message ('Will prompt for: {0}' -f ($check.Prompted -join ', ')) -BrushKey 'Brush.TextMuted'
+    }
+    else {
+        Set-ScriptHubRunStatus -Message '' -BrushKey 'Brush.TextMuted'
+    }
+}
+
+function Switch-ScriptHubParameterSet {
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($ui.SuppressRunEvents -or $null -eq $ui.CurrentMeta) { return }
+    $selected = [string]$ui.CmbParamSet.SelectedItem
+    if (-not $selected) { return }
+    $state = Get-ScriptHubFormState
+    if ($state.Set -eq $selected) { return }
+    $state.Set = $selected
+    Build-ScriptHubParameterForm
+    Sync-ScriptHubRunState
+}
+
+function Switch-ScriptHubParamPanel {
+    [CmdletBinding()]
+    param()
+
+    $script:UI.ParamExpanded = -not $script:UI.ParamExpanded
+    Sync-ScriptHubParamPanelState
+}
+
+function Sync-ScriptHubParamPanelState {
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($ui.ParamExpanded) {
+        $ui.ParamScroll.Visibility = [System.Windows.Visibility]::Visible
+        $ui.TxtParamChevron.Text = [string][char]0xE70D   # chevron down
+    }
+    else {
+        $ui.ParamScroll.Visibility = [System.Windows.Visibility]::Collapsed
+        $ui.TxtParamChevron.Text = [string][char]0xE76C   # chevron right
+    }
+}
+
+function Select-ScriptHubRunShell {
+    # Remembers the user's shell choice (used when a script states no preference).
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][ValidateSet('pwsh', 'powershell')][string]$Shell)
+
+    $ui = $script:UI
+    if ($ui.SuppressRunEvents) { return }
+    $ui.Settings.RunShell = $Shell
+}
+
+# ---------------------------------------------------------------- run
+
+function Invoke-ScriptHubRunCommand {
+    # Run button / Ctrl+Enter: validate, confirm, start, log.
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($null -eq $ui.CurrentMeta -or $null -eq $ui.Current -or -not $ui.BtnRun.IsEnabled) { return }
+    $current = $ui.Current
+    $node = $current.Node
+
+    # Run what the user saw: refuse if the file changed on disk after it was displayed.
+    $stamp = [System.IO.File]::GetLastWriteTimeUtc($node.FullPath).Ticks
+    if (('{0}|{1}' -f $node.FullPath, $stamp) -ne $current.CacheKey) {
+        $null = [System.Windows.MessageBox]::Show($ui.Window,
+            "This file changed on disk after you opened it.`n`nSelect it again to see the current version before running it.",
+            'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+        return
+    }
+
+    $state = Get-ScriptHubFormState
+    $check = Get-ScriptHubRunParameter -Metadata $ui.CurrentMeta -ParameterSet $state.Set -Values $state.Values
+    if (-not $check.IsValid) { Sync-ScriptHubRunState; return }
+
+    $shell = $(if ($ui.RbShellPwsh.IsChecked -eq $true -and $ui.RunDefaults.PwshAvailable) { 'pwsh' } else { 'powershell' })
+    $elevate = ($ui.ChkElevated.IsChecked -eq $true)
+    $shellLabel = Get-ScriptHubShellLabel -Shell $shell
+    $sha256 = Get-ScriptHubFileHash -Path $node.FullPath
+
+    if (-not $ui.SkipRunConfirm) {
+        $info = [pscustomobject]@{
+            Name       = $node.Name
+            Path       = $node.RelativePath
+            Source     = 'Local folder ' + $ui.Source.Label
+            Shell      = $shellLabel
+            Elevated   = ($elevate -or $ui.Environment.IsElevated)
+            IsSystem   = $ui.Environment.IsSystem
+            Edited     = $false
+            Sha256     = $sha256
+            Parameters = $check.Display
+            Prompted   = $check.Prompted
+        }
+        $answer = Show-ScriptHubRunConfirmation -Info $info
+        if (-not $answer.Run) { return }
+        if ($answer.DontAsk) { $ui.SkipRunConfirm = $true }
+    }
+
+    $plan = Build-ScriptHubRunPlan -ScriptPath $node.FullPath -RelativePath $node.RelativePath -RepoRoot $ui.Source.Root `
+        -Shell $shell -Elevate $elevate -Parameters $check.Parameters -Environment $ui.Environment
+    $outcome = Invoke-ScriptHubRun -Plan $plan
+    if ($outcome.Cancelled) {
+        Show-ScriptHubToast -Message 'Run cancelled'
+        return
+    }
+    if (-not $outcome.Started) {
+        $null = [System.Windows.MessageBox]::Show($ui.Window, ('Could not start the script.{0}{0}{1}' -f "`n", $outcome.Error),
+            'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+        return
+    }
+
+    try {
+        $entry = New-ScriptHubRunHistoryEntry -Source $ui.Source.Root -RelativePath $node.RelativePath -Ref $null -Sha256 $sha256 `
+            -Edited $false -ParameterNames @($check.Parameters.Keys) -Elevated $plan.Elevated -Shell $shell -User $ui.Environment.UserName
+        $null = Write-ScriptHubRunHistory -Entry $entry
+    }
+    catch { Write-Warning "ScriptHub could not write the run history: $($_.Exception.Message)" }
+
+    $how = $(if ($plan.Elevated) { ' (elevated)' } else { '' })
+    Show-ScriptHubToast -Message ('Started {0} in {1}{2}' -f $node.Name, $shellLabel, $how)
+}
+
+function Show-ScriptHubRunConfirmation {
+    # Themed, modal. Returns @{ Run; DontAsk }.
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory = $true)][pscustomobject]$Info)
+
+    $ui = $script:UI
+    $dialog = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot 'UI\ConfirmRun.xaml')
+    Initialize-ScriptHubResourceDictionary -Window $dialog -Theme $ui.Theme
+    $dialog.Owner = $ui.Window
+
+    $dialog.FindName('TxtConfirmTitle').Text = 'Run {0}?' -f $Info.Name
+    $dialog.FindName('TxtConfirmSubtitle').Text = 'It opens in a new PowerShell window that stays open when the script ends.'
+    $grid = $dialog.FindName('GridConfirmInfo')
+
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Script' -Value $Info.Path
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Source' -Value $Info.Source
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Shell' -Value $Info.Shell
+    $elevatedText = $(if ($Info.IsSystem) { 'Yes (SYSTEM)' } elseif ($Info.Elevated) { 'Yes' } else { 'No' })
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Elevated' -Value $elevatedText
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Edited' -Value $(if ($Info.Edited) { 'Yes' } else { 'No' })
+    Add-ScriptHubInfoRow -Grid $grid -Label 'SHA256' -Value $Info.Sha256 -Monospace
+    $parameterText = $(if (@($Info.Parameters).Count -gt 0) { @($Info.Parameters) -join "`n" } else { 'None' })
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Parameters' -Value $parameterText
+    if (@($Info.Prompted).Count -gt 0) {
+        Add-ScriptHubInfoRow -Grid $grid -Label 'Prompts for' -Value (@($Info.Prompted) -join ', ')
+    }
+
+    $warning = 'Only run scripts you have read and trust.'
+    if ($Info.Elevated) { $warning = 'The script runs with administrator rights. ' + $warning }
+    $dialog.FindName('TxtConfirmWarning').Text = $warning
+    $dialog.FindName('WarnHost').Visibility = [System.Windows.Visibility]::Visible
+
+    $dialog.FindName('BtnConfirmRun').Add_Click({
+            [System.Windows.Window]::GetWindow($this).DialogResult = $true
+        })
+    $dialog.Add_ContentRendered({ $this.FindName('BtnConfirmRun').Focus() | Out-Null })
+
+    $result = $dialog.ShowDialog()
+    return [pscustomobject]@{
+        Run     = ($result -eq $true)
+        DontAsk = ($dialog.FindName('ChkDontAsk').IsChecked -eq $true)
+    }
+}
+
+function Add-ScriptHubInfoRow {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]$Grid,
+        [Parameter(Mandatory = $true)][string]$Label,
+        [AllowEmptyString()][string]$Value,
+        [switch]$Monospace
+    )
+
+    $row = $Grid.RowDefinitions.Count
+    $Grid.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = [System.Windows.GridLength]::Auto }))
+
+    $labelBlock = New-Object System.Windows.Controls.TextBlock
+    $labelBlock.Text = $Label
+    $labelBlock.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 3, 16, 3
+    $labelBlock.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'Brush.TextMuted')
+    [System.Windows.Controls.Grid]::SetRow($labelBlock, $row)
+    $null = $Grid.Children.Add($labelBlock)
+
+    $valueBlock = New-Object System.Windows.Controls.TextBlock
+    $valueBlock.Text = $Value
+    $valueBlock.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $valueBlock.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 3, 0, 3
+    if ($Monospace) {
+        $valueBlock.SetResourceReference([System.Windows.Controls.TextBlock]::FontFamilyProperty, 'Font.Code')
+        $valueBlock.FontSize = 12
+    }
+    [System.Windows.Controls.Grid]::SetRow($valueBlock, $row)
+    [System.Windows.Controls.Grid]::SetColumn($valueBlock, 1)
+    $null = $Grid.Children.Add($valueBlock)
+}

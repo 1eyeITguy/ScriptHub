@@ -1,0 +1,102 @@
+<!-- VS Code Light+ palette. Every key here must also exist in Dark.xaml. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="Brush.Background" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.Sidebar" Color="#F3F3F3"/>
+    <SolidColorBrush x:Key="Brush.Toolbar" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="Brush.ToolbarAlt" Color="#E8E8E8"/>
+    <SolidColorBrush x:Key="Brush.Header" Color="#F8F8F8"/>
+    <SolidColorBrush x:Key="Brush.Border" Color="#D4D4D4"/>
+
+    <!-- Text -->
+    <SolidColorBrush x:Key="Brush.Text" Color="#333333"/>
+    <SolidColorBrush x:Key="Brush.TextStrong" Color="#000000"/>
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#6E6E6E"/>
+
+    <!-- States -->
+    <SolidColorBrush x:Key="Brush.Hover" Color="#E8E8E8"/>
+    <SolidColorBrush x:Key="Brush.Selection" Color="#0060C0"/>
+    <SolidColorBrush x:Key="Brush.SelectionText" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.SelectionInactive" Color="#E4E6F1"/>
+    <SolidColorBrush x:Key="Brush.TextSelection" Color="#ADD6FF"/>
+    <SolidColorBrush x:Key="Brush.Focus" Color="#0090F1"/>
+
+    <!-- Controls -->
+    <SolidColorBrush x:Key="Brush.Accent" Color="#007ACC"/>
+    <SolidColorBrush x:Key="Brush.AccentHover" Color="#0062A3"/>
+    <SolidColorBrush x:Key="Brush.AccentText" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.Button" Color="#E5E5E5"/>
+    <SolidColorBrush x:Key="Brush.ButtonHover" Color="#D6D6D6"/>
+    <SolidColorBrush x:Key="Brush.ButtonText" Color="#1F1F1F"/>
+    <SolidColorBrush x:Key="Brush.ToolbarButtonHover" Color="#C8C8C8"/>
+    <SolidColorBrush x:Key="Brush.Input" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.InputBorder" Color="#CECECE"/>
+    <SolidColorBrush x:Key="Brush.ScrollThumb" Color="#66646464"/>
+    <SolidColorBrush x:Key="Brush.ScrollThumbHover" Color="#B3646464"/>
+    <SolidColorBrush x:Key="Brush.ScrollThumbActive" Color="#99000000"/>
+    <SolidColorBrush x:Key="Brush.ToolTip" Color="#F3F3F3"/>
+    <SolidColorBrush x:Key="Brush.ToolTipBorder" Color="#C8C8C8"/>
+    <SolidColorBrush x:Key="Brush.StatusBar" Color="#007ACC"/>
+    <SolidColorBrush x:Key="Brush.StatusBarText" Color="#FFFFFF"/>
+
+    <!-- Editor -->
+    <SolidColorBrush x:Key="Brush.Editor" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.EditorText" Color="#000000"/>
+    <SolidColorBrush x:Key="Brush.LineNumber" Color="#237893"/>
+
+    <!-- Syntax (Light+) -->
+    <SolidColorBrush x:Key="Brush.Syntax.Comment" Color="#008000"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Keyword" Color="#AF00DB"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Variable" Color="#001080"/>
+    <SolidColorBrush x:Key="Brush.Syntax.String" Color="#A31515"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Number" Color="#098658"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Command" Color="#795E26"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Parameter" Color="#001080"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Type" Color="#267F99"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Member" Color="#795E26"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Tag" Color="#800000"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Attribute" Color="#E50000"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Literal" Color="#0000FF"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Key" Color="#0451A5"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Heading" Color="#800000"/>
+    <SolidColorBrush x:Key="Brush.Syntax.Link" Color="#006AB1"/>
+    <SolidColorBrush x:Key="Brush.Syntax.ListMarker" Color="#0451A5"/>
+
+    <!-- Markdown preview -->
+    <SolidColorBrush x:Key="Brush.Md.Link" Color="#006AB1"/>
+    <SolidColorBrush x:Key="Brush.Md.CodeInline" Color="#14000000"/>
+    <SolidColorBrush x:Key="Brush.Md.CodeBlock" Color="#F5F5F5"/>
+    <SolidColorBrush x:Key="Brush.Md.CodeBlockBorder" Color="#E0E0E0"/>
+    <SolidColorBrush x:Key="Brush.Md.Quote" Color="#D0D0D0"/>
+    <SolidColorBrush x:Key="Brush.Md.TableHeader" Color="#F3F3F3"/>
+    <SolidColorBrush x:Key="Brush.Md.Rule" Color="#E0E0E0"/>
+
+    <!-- Segmented toggle / toast -->
+    <SolidColorBrush x:Key="Brush.Segment" Color="#E8E8E8"/>
+    <SolidColorBrush x:Key="Brush.SegmentChecked" Color="#007ACC"/>
+    <SolidColorBrush x:Key="Brush.Toast" Color="#FFFFFF"/>
+
+    <!-- File-type glyph colors -->
+    <SolidColorBrush x:Key="Brush.Icon.Folder" Color="#B07D2B"/>
+    <SolidColorBrush x:Key="Brush.Icon.PowerShell" Color="#2D6FA0"/>
+    <SolidColorBrush x:Key="Brush.Icon.Markdown" Color="#4F6E8A"/>
+    <SolidColorBrush x:Key="Brush.Icon.Json" Color="#8A8A00"/>
+    <SolidColorBrush x:Key="Brush.Icon.Xml" Color="#C25B12"/>
+    <SolidColorBrush x:Key="Brush.Icon.Shell" Color="#3D8B00"/>
+    <SolidColorBrush x:Key="Brush.Icon.Other" Color="#6E6E6E"/>
+
+    <!-- Run bar, parameter form, badges (phase 3) -->
+    <SolidColorBrush x:Key="Brush.RunBar" Color="#F3F3F3"/>
+    <SolidColorBrush x:Key="Brush.Popup" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.PopupBorder" Color="#C8C8C8"/>
+    <SolidColorBrush x:Key="Brush.Error" Color="#E51400"/>
+    <SolidColorBrush x:Key="Brush.Warning" Color="#8A6D00"/>
+    <SolidColorBrush x:Key="Brush.Badge" Color="#EAEAEA"/>
+    <SolidColorBrush x:Key="Brush.Badge.Admin" Color="#A1260D"/>
+    <SolidColorBrush x:Key="Brush.Badge.Shell" Color="#0066B8"/>
+    <SolidColorBrush x:Key="Brush.Badge.Reboot" Color="#8A6D00"/>
+    <SolidColorBrush x:Key="Brush.Badge.ReadOnly" Color="#388A34"/>
+    <SolidColorBrush x:Key="Brush.Badge.Tag" Color="#424242"/>
+</ResourceDictionary>

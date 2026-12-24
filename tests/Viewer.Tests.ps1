@@ -1,0 +1,68 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
+# Smoke tests for the WPF document builders (no window is shown). WPF needs an STA thread, so these
+# are skipped when Pester runs on an MTA thread.
+
+BeforeDiscovery {
+    $isSta = [System.Threading.Thread]::CurrentThread.GetApartmentState() -eq [System.Threading.ApartmentState]::STA
+}
+
+BeforeAll {
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    Import-Module (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psd1') -Force
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+    $fixture = Join-Path $PSScriptRoot 'fixtures\sample-scripts'
+}
+
+AfterAll {
+    Remove-Module ScriptHub -Force -ErrorAction SilentlyContinue
+}
+
+Describe 'WPF document builders' -Skip:(-not $isSta) {
+    It 'builds a highlighted code document with a gutter for every fixture text file' {
+        $results = InModuleScope ScriptHub -Parameters @{ Root = $fixture } {
+            param($Root)
+            $tree = Get-ScriptTree -Root $Root
+            foreach ($file in @(Get-ScriptTreeNode -Tree $tree -FilesOnly)) {
+                $content = Get-ScriptHubFileText -Path $file.FullPath
+                $code = Build-ScriptHubCodeDocument -Text $content.Text -Language (Get-ScriptHubLanguage -Name $file.Extension)
+                $expectedLines = [regex]::Split($content.Text, '\r\n|\n|\r').Length
+                [pscustomobject]@{ Path = $file.RelativePath; Ok = ($code.LineCount -eq $expectedLines -and $code.Document.Blocks.Count -eq 1); Lines = $code.LineCount }
+            }
+        }
+        @($results).Count | Should -BeGreaterThan 5
+        @($results | Where-Object { -not $_.Ok }) | Should -BeNullOrEmpty
+    }
+
+    It 'keeps the document text identical to the source text' {
+        $text = "function A {`r`n    'x' # c`r`n}`r`n"
+        $roundTrip = InModuleScope ScriptHub -Parameters @{ Text = $text } {
+            param($Text)
+            $code = Build-ScriptHubCodeDocument -Text $Text -Language 'powershell'
+            $range = New-Object System.Windows.Documents.TextRange -ArgumentList $code.Document.ContentStart, $code.Document.ContentEnd
+            $range.Text
+        }
+        ($roundTrip -replace '\r\n', "`n").TrimEnd("`n") | Should -Be (($text -replace '\r\n', "`n").TrimEnd("`n"))
+    }
+
+    It 'builds a Markdown preview of the fixture README with every block type' {
+        $summary = InModuleScope ScriptHub -Parameters @{ Root = $fixture } {
+            param($Root)
+            $path = Join-Path $Root 'README.md'
+            $text = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+            $doc = Build-ScriptHubMarkdownDocument -Text $text -BaseDirectory $Root -RootDirectory $Root
+            @($doc.Blocks | ForEach-Object { $_.GetType().Name } | Sort-Object -Unique)
+        }
+        foreach ($type in @('Paragraph', 'List', 'Table', 'Section', 'BlockUIContainer')) { $summary | Should -Contain $type }
+    }
+
+    It 'renders an existing relative image and alt text for a missing one' {
+        $kinds = InModuleScope ScriptHub -Parameters @{ Root = $fixture } {
+            param($Root)
+            $context = @{ BaseDirectory = $Root; RootDirectory = $Root }
+            (Build-ScriptHubMarkdownImage -Url 'images/sample.png' -Alt 'ok' -Context $context).GetType().Name
+            (Build-ScriptHubMarkdownImage -Url 'images/missing.png' -Alt 'gone' -Context $context).GetType().Name
+            (Build-ScriptHubMarkdownImage -Url '../../outside.png' -Alt 'nope' -Context $context).GetType().Name
+        }
+        $kinds | Should -Be @('InlineUIContainer', 'Run', 'Run')
+    }
+}

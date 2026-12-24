@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sample configuration -->
+<configuration>
+  <appSettings>
+    <add key="Environment" value="Test" />
+  </appSettings>
+</configuration>
