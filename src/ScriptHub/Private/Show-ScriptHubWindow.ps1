@@ -28,7 +28,7 @@ function Show-ScriptHubWindow {
         Settings    = $Settings
         Theme       = $theme
         Environment = Get-ScriptHubEnvironment
-        Current     = $null      # file shown in the viewer (see Viewer.ps1)
+        Current     = $null      # file shown in the viewer (Viewer.ps1)
         ViewId      = 0          # bumps on every selection; stale deferred renders are dropped
         DocCache    = New-Object System.Collections.Specialized.OrderedDictionary
         MarkdownMode = $(if ([string]$Settings.MarkdownMode -eq 'Preview') { 'Preview' } else { 'Source' })
@@ -55,7 +55,7 @@ function Show-ScriptHubWindow {
         'BtnAbout', 'TxtBrandVersion', 'TxtSearch', 'BtnSearchClear', 'TglSearchContent', 'TxtSearchInfo', 'BtnFavorite', 'TxtFavoriteGlyph',
         'TxtFilePath', 'TxtFileSize', 'TxtFileNotice', 'MdModeHost', 'RbSource', 'RbPreview', 'BtnCopy',
         'CodeView', 'RtbGutter', 'RtbCode', 'TxtCode', 'MdPreview', 'TxtViewerMessage', 'Toast', 'TxtToast',
-        'MetaRow', 'PnlBadges', 'TxtSynopsis', 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated',
+        'MetaRow', 'PnlBadges', 'TxtSynopsis', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated',
         'TxtRunStatus', 'ParamHost', 'BtnParamToggle', 'TxtParamChevron', 'TxtParamHeader', 'ParamSetHost', 'CmbParamSet',
         'ParamScroll', 'GridParams',
         'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'StatusPwsh', 'TxtStatusPwsh', 'TxtStatusElevated',
@@ -74,7 +74,7 @@ function Show-ScriptHubWindow {
     Sync-ScriptHubThemeButton
     Sync-ScriptHubSourceDisplay
     $ui.TxtStatusVersion.Text = Get-ScriptHubVersionLabel
-    $ui.TxtBrandVersion.Text = $(if ($script:ModuleVersion -eq [version]'0.0.0') { 'dev' } elseif ($script:ModuleMaturity -ne 'Stable') { '{0} {1}' -f $script:ModuleVersion, $script:ModuleMaturity } else { [string]$script:ModuleVersion })
+    $ui.TxtBrandVersion.Text = Get-ScriptHubVersionLabel -Short
     $ui.BtnAbout.Add_Click({ try { Show-ScriptHubAbout } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
     $ui.TxtBrandVersion.Add_MouseLeftButtonUp({ try { Show-ScriptHubAbout } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
     $ui.TxtStatusShell.Text = $ui.Environment.ShellLabel
@@ -200,7 +200,7 @@ function Show-ScriptHubWindow {
             try { Close-ScriptHubTreeView } catch { Write-Verbose "Could not stop the content search: $($_.Exception.Message)" }
             if ($script:UI.UpdateTimer) { $script:UI.UpdateTimer.Stop() }
         })
-    # Reopen the file selected last time (SPEC 6), once the tree has containers.
+    # Reopen the file selected last time, once the tree has containers.
     $window.Add_Loaded({
             try { Restore-ScriptHubLastFile } catch { Write-Verbose "Could not reopen the last file: $($_.Exception.Message)" }
         })

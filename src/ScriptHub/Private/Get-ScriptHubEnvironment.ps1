@@ -102,12 +102,14 @@ function Get-ScriptHubPwshLabel {
 }
 
 function Get-ScriptHubVersionLabel {
+    # 'ScriptHub 26.12.26.3 (Alpha)' for the status bar; -Short gives '26.12.26.3 Alpha' for the toolbar.
     [CmdletBinding()]
     [OutputType([string])]
-    param()
+    param([switch]$Short)
 
-    if ($script:ModuleVersion -eq [version]'0.0.0') { return 'ScriptHub dev' }
-    $label = 'ScriptHub {0}' -f $script:ModuleVersion
-    if ($script:ModuleMaturity -ne 'Stable') { $label += ' ({0})' -f $script:ModuleMaturity }
-    return $label
+    $version = $(if ($script:ModuleVersion -eq [version]'0.0.0') { 'dev' } else { [string]$script:ModuleVersion })
+    $maturity = $(if ($version -eq 'dev' -or $script:ModuleMaturity -eq 'Stable') { '' } else { $script:ModuleMaturity })
+    if ($Short) { return ('{0} {1}' -f $version, $maturity).Trim() }
+    if ($maturity) { return ('ScriptHub {0} ({1})' -f $version, $maturity) }
+    return ('ScriptHub ' + $version)
 }

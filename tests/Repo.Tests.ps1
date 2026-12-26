@@ -1,5 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
-# Repository rules (SPEC 3.1, 17.2, 17.4): ASCII-only PowerShell sources and launchers, version consistency.
+# Repository rules: ASCII-only PowerShell sources and launchers, version consistency.
 
 BeforeDiscovery {
     $repoRoot = Split-Path -Parent $PSScriptRoot

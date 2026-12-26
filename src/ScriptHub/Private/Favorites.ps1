@@ -1,4 +1,4 @@
-# Favorites, Recent and the last selected file (SPEC 16.2, 6). WPF-free.
+# Favorites, Recent and the last selected file. WPF-free.
 #
 # Everything is keyed by the source ('github:owner/repo' or 'local:<repo root>') plus the path inside the repo,
 # so entries survive ref changes and different -Path folders. Entries whose file isn't in the current tree are
@@ -45,9 +45,22 @@ function ConvertFrom-ScriptHubRepoPath {
     return $null
 }
 
+function ConvertTo-ScriptHubMap {
+    # settings.json gives maps back as PSCustomObjects; callers need a hashtable they can add keys to.
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([AllowNull()]$Value)
+
+    if ($Value -is [hashtable]) { return $Value }
+    $map = @{}
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($prop in $Value.PSObject.Properties) { $map[$prop.Name] = $prop.Value }
+    }
+    return $map
+}
+
 function Get-ScriptHubSettingMap {
-    # A settings value that is a key -> value map. settings.json gives PSCustomObjects back; this returns
-    # (and stores) a hashtable so callers can add keys.
+    # A settings value that is a key -> value map, stored back as a hashtable.
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
@@ -55,13 +68,7 @@ function Get-ScriptHubSettingMap {
         [Parameter(Mandatory = $true)][string]$Name
     )
 
-    $value = $null
-    if ($Settings.ContainsKey($Name)) { $value = $Settings[$Name] }
-    if ($value -is [hashtable]) { return $value }
-    $map = @{}
-    if ($null -ne $value -and $value -is [System.Management.Automation.PSCustomObject]) {
-        foreach ($prop in $value.PSObject.Properties) { $map[$prop.Name] = $prop.Value }
-    }
+    $map = ConvertTo-ScriptHubMap -Value $Settings[$Name]
     $Settings[$Name] = $map
     return $map
 }
@@ -184,12 +191,7 @@ function Get-ScriptHubRecentPath {
     $hiddenMap = Get-ScriptHubSettingMap -Settings $Settings -Name 'RecentHidden'
     $cleared = $null
     if ($clearedMap.ContainsKey($key)) { $cleared = ConvertTo-ScriptHubUtcDate -Value $clearedMap[$key] }
-    $hidden = @{}
-    if ($hiddenMap.ContainsKey($key)) {
-        $value = $hiddenMap[$key]
-        if ($value -is [hashtable]) { foreach ($k in $value.Keys) { $hidden[[string]$k] = $value[$k] } }
-        elseif ($null -ne $value) { foreach ($prop in $value.PSObject.Properties) { $hidden[$prop.Name] = $prop.Value } }
-    }
+    $hidden = ConvertTo-ScriptHubMap -Value $hiddenMap[$key]
 
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' -ArgumentList ([StringComparer]::OrdinalIgnoreCase)
     $found = 0
@@ -229,12 +231,7 @@ function Hide-ScriptHubRecent {
         return
     }
     $hiddenMap = Get-ScriptHubSettingMap -Settings $Settings -Name 'RecentHidden'
-    $entries = @{}
-    if ($hiddenMap.ContainsKey($key)) {
-        $value = $hiddenMap[$key]
-        if ($value -is [hashtable]) { $entries = $value }
-        elseif ($null -ne $value) { foreach ($prop in $value.PSObject.Properties) { $entries[$prop.Name] = $prop.Value } }
-    }
+    $entries = ConvertTo-ScriptHubMap -Value $hiddenMap[$key]
     $entries[(ConvertTo-ScriptHubRepoPath -Source $Source -RelativePath $RelativePath)] = $now
     $hiddenMap[$key] = $entries
 }

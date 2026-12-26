@@ -6,6 +6,11 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+### Changed
+
+- Code cleanup with no change in behavior: duplicate helpers merged (file sizes, version labels, project links),
+  unused theme brushes and UI lookups removed, comments trimmed.
+
 ## [26.12.26.3] - 2026-12-26
 
 ### Added

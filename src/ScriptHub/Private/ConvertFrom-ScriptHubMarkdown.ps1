@@ -1,4 +1,4 @@
-# Small purpose-built Markdown parser (SPEC 6): a line-based block pass plus a regex inline pass.
+# Small purpose-built Markdown parser: a line-based block pass plus a regex inline pass.
 # WPF-free. Not CommonMark: unsupported syntax falls back to plain text.
 #
 # Blocks ([pscustomobject] with Type plus):

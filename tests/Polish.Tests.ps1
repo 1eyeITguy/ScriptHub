@@ -1,5 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
-# Phase 5: tree search, the tree display model, Favorites / Recent / last file, GitHub links (all WPF-free).
+# Tree search, the tree display model, Favorites / Recent / last file, GitHub links (all WPF-free).
 # Must pass under both powershell.exe (5.1) and pwsh (7). Keep this file ASCII.
 
 BeforeAll {

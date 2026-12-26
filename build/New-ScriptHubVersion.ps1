@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Computes the next date-based version (YY.M.D.N, UTC), updates the module manifest and moves the
-    CHANGELOG [Unreleased] notes under the new version heading (SPEC 17.1).
+    CHANGELOG [Unreleased] notes under the new version heading.
 
 .DESCRIPTION
     N is one more than the highest existing git tag vYY.M.D.* for today's UTC date (starting at 1).

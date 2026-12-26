@@ -6,7 +6,6 @@
     <SolidColorBrush x:Key="Brush.Background" Color="#1E1E1E"/>
     <SolidColorBrush x:Key="Brush.Sidebar" Color="#252526"/>
     <SolidColorBrush x:Key="Brush.Toolbar" Color="#323233"/>
-    <SolidColorBrush x:Key="Brush.ToolbarAlt" Color="#3C3C3C"/>
     <SolidColorBrush x:Key="Brush.Header" Color="#252526"/>
     <SolidColorBrush x:Key="Brush.Border" Color="#3E3E42"/>
 
@@ -103,8 +102,6 @@
     <SolidColorBrush x:Key="Brush.Badge.Mismatch" Color="#F48771"/>
     <SolidColorBrush x:Key="Brush.Badge.Unlisted" Color="#C5C5C5"/>
 
-    <!-- Phase 5: favorites, Find in file (Dark+ find match / current match), edit mode -->
+    <!-- Favorites -->
     <SolidColorBrush x:Key="Brush.Favorite" Color="#E2C08D"/>
-    <SolidColorBrush x:Key="Brush.FindMatch" Color="#515C6A"/>
-    <SolidColorBrush x:Key="Brush.FindCurrent" Color="#8A7A2E"/>
-    <SolidColorBrush x:Key="Brush.Editing" Color="#CCA700"/></ResourceDictionary>
+</ResourceDictionary>

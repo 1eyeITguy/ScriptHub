@@ -1,10 +1,6 @@
-# GitHub source (SPEC 5, 16.3). WPF-free: used by the window (on a background runspace) and by -Headless.
-#
-#   Get-ScriptHubRepoArchive  download zip -> safe extract -> cache; falls back to the cache when offline
-#   Save-ScriptHubDownload    one HTTPS GET to a file or string, GitHub hosts only (redirects checked)
-#   Expand-ScriptHubArchive   zip-slip-safe extraction that drops GitHub's single top folder
-#   Get-ScriptHubZipComment   GitHub puts the full commit SHA in the archive's zip comment
-#   cache helpers             %LOCALAPPDATA%\ScriptHub\cache\<owner>-<repo>\<ref>\{files\, cache.json}
+# GitHub download: the repo zip is fetched (GitHub hosts only), extracted safely and cached under
+# %LOCALAPPDATA%\ScriptHub\cache\<owner>-<repo>\<ref>. The cached copy is used when GitHub can't be reached.
+# WPF-free: runs on a background runspace for the window, and directly for -Headless.
 
 $script:GitHubHosts = @('github.com', 'codeload.github.com', 'api.github.com')
 $script:CacheKeepRefs = 3
@@ -407,7 +403,6 @@ function Remove-ScriptHubOldCacheEntry {
 
     $repoDir = Get-ScriptHubRepoCacheDirectory -Owner $Owner -Repo $Repo -CacheRoot $CacheRoot
     if (-not [System.IO.Directory]::Exists($repoDir)) { return }
-    $entries = New-Object System.Collections.Generic.List[object]
     $byRef = @{}
     foreach ($dir in [System.IO.Directory]::GetDirectories($repoDir)) {
         $info = Read-ScriptHubCacheInfo -Directory $dir
@@ -432,8 +427,7 @@ function Remove-ScriptHubOldCacheEntry {
         }
         $byRef[$info.Ref] = $info
     }
-    foreach ($value in $byRef.Values) { $entries.Add($value) }
-    $sorted = @($entries | Sort-Object -Property DownloadedAt -Descending)
+    $sorted = @($byRef.Values | Sort-Object -Property DownloadedAt -Descending)
     for ($i = $script:CacheKeepRefs; $i -lt $sorted.Count; $i++) {
         $dir = $sorted[$i].Directory
         if ($dir -eq $Keep) { continue }
@@ -457,7 +451,7 @@ function Resolve-ScriptHubDefaultBranch {
         if ($data.default_branch) { return [string]$data.default_branch }
     }
     catch {
-        if ((Get-ScriptHubErrorKind -ErrorRecord $_) -eq 'NotFound' -or (Get-ScriptHubErrorKind -ErrorRecord $_) -eq 'Auth') { throw }
+        if (@('NotFound', 'Auth') -contains (Get-ScriptHubErrorKind -ErrorRecord $_)) { throw }
         Write-Verbose "Could not ask GitHub for the default branch: $($_.Exception.Message)"
     }
     return $null

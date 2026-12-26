@@ -1,4 +1,4 @@
-# Headless summary (SPEC 16.6): tree, parse + metadata for every .ps1, highlighters; no WPF. Used by CI and -Headless.
+# Headless summary: tree, parse + metadata for every .ps1, highlighters; no WPF. Used by CI and -Headless.
 
 function Get-ScriptHubSummary {
     [CmdletBinding()]
@@ -55,7 +55,7 @@ function Get-ScriptHubSummary {
                 })
         }
 
-        # Metadata + badges (SPEC 16.1), the same parse the Run bar uses.
+        # Metadata + badges, the same parse the Run bar uses.
         try {
             $meta = Get-ScriptHubScriptInfo -Text $content.Text -Path $file.FullPath
             if (@($meta.Parameters).Count -gt 0) { $scriptsWithParameters++ }

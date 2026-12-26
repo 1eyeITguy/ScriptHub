@@ -1,6 +1,6 @@
 # Tree pane (WPF side): display model binding, expansion state, selection, tree search, content search,
 # Favorites/Recent and the tree context menu. The decisions live in TreeSearch.ps1 / Favorites.ps1 (WPF-free).
-# Uses $script:UI (see Show-ScriptHubWindow.ps1).
+# Uses $script:UI (Show-ScriptHubWindow.ps1).
 
 function Initialize-ScriptHubTreeView {
     [CmdletBinding()]
@@ -49,7 +49,7 @@ function Initialize-ScriptHubTreeView {
     $ui.TxtSearch.Add_TextChanged({
             $ui = $script:UI
             $ui.BtnSearchClear.Visibility = $(if ($ui.TxtSearch.Text) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
-            # Debounce: 150 ms for names, 250 ms for file contents (SPEC 6).
+            # Debounce: 150 ms for names, 250 ms for file contents.
             $ui.SearchTimer.Interval = [TimeSpan]::FromMilliseconds($(if ($ui.TglSearchContent.IsChecked -eq $true) { 250 } else { 150 }))
             $ui.SearchTimer.Stop()
             $ui.SearchTimer.Start()
@@ -289,7 +289,7 @@ function Complete-ScriptHubSearchScan {
 }
 
 function Start-ScriptHubContentSearch {
-    # Greps every file in the tree on a small runspace pool (SPEC 6: background, debounced). The file text cache
+    # Greps every file in the tree on a small runspace pool. The file text cache
     # is shared, so later searches don't read the disk again.
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Starts an in-process search only.')]
@@ -349,7 +349,6 @@ function Sync-ScriptHubContentSearch {
     $map = @{}
     foreach ($result in $results) { if ($result -and $result.PSObject.Properties['Path']) { $map[[string]$result.Path] = [int]$result.Count } }
     $ui.ContentMatches = $map
-    $ui.ContentTerm = $search.Text
     Sync-ScriptHubTreeDisplay
 }
 

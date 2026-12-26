@@ -1,20 +1,5 @@
-# Update notice (SPEC 16.5). WPF-free. Never downloads or installs anything; failures are silent.
-
-function Get-ScriptHubProjectRepo {
-    # 'owner/repo' of ScriptHub itself, from the manifest's ProjectUri.
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-
-    $uri = ''
-    $module = Get-Module -Name 'ScriptHub' | Select-Object -First 1
-    if ($module -and $module.PrivateData -is [hashtable] -and $module.PrivateData.ContainsKey('PSData')) {
-        $psData = $module.PrivateData['PSData']
-        if ($psData -is [hashtable] -and $psData.ContainsKey('ProjectUri')) { $uri = [string]$psData['ProjectUri'] }
-    }
-    if ($uri -match '^https://github\.com/(?<repo>[A-Za-z0-9-]+/[A-Za-z0-9._-]+?)/?$') { return $Matches['repo'] }
-    return '1eyeITguy/ScriptHub'
-}
+# Update notice. WPF-free. Only tells the user about a newer release; never downloads or installs anything,
+# and failures are silent.
 
 function ConvertTo-ScriptHubReleaseVersion {
     # 'v26.12.24.2' -> [version]; $null when the tag isn't a version.
@@ -96,7 +81,6 @@ function Get-ScriptHubUpdateInfo {
     try {
         if ($CurrentVersion -le [version]'0.0.0' -and -not $Force) { return $null }   # development build
 
-        # PowerShell 7's ConvertFrom-Json turns the stored ISO string back into a DateTime; both are handled.
         $lastCheck = ConvertTo-ScriptHubUtcDate -Value $Settings['LastUpdateCheck']
         if ($null -eq $lastCheck) { $lastCheck = [datetime]::MinValue }
         $due = ($Force -or $ReleasesJson -or ([datetime]::UtcNow - $lastCheck).TotalHours -ge 24)
@@ -105,7 +89,8 @@ function Get-ScriptHubUpdateInfo {
             $Settings['LastUpdateCheck'] = [datetime]::UtcNow.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
             $json = $ReleasesJson
             if (-not $json) {
-                $json = Save-ScriptHubDownload -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f (Get-ScriptHubProjectRepo)) -Accept 'application/vnd.github+json' -TimeoutSec 3
+                $repo = $script:ModuleInfo.ProjectUri -replace '^https://github\.com/', ''
+                $json = Save-ScriptHubDownload -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $repo) -Accept 'application/vnd.github+json' -TimeoutSec 3
             }
             $releases = @(ConvertFrom-Json -InputObject $json)
             if ($releases.Count -eq 1 -and $releases[0] -is [array]) { $releases = @($releases[0]) }

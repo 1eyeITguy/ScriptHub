@@ -1,4 +1,4 @@
-# Spans -> WPF FlowDocument (SPEC 8). Colors are resource references, so a theme switch recolors
+# Spans -> WPF FlowDocument. Colors are resource references, so a theme switch recolors
 # already-built documents without rebuilding them.
 
 # 20 DIP lands on whole pixels at 100, 125, 150, 175 and 200% scaling (crisp, no drift).

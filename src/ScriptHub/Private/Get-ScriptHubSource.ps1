@@ -1,11 +1,5 @@
-# Source resolution (SPEC 5, 9, 16.4). WPF-free.
-#
-#   Get-ScriptHubSource       local folder or GitHub archive -> Source object (root, manifest, hashes, ref/SHA)
-#   Read-ScriptHubManifest    optional scripthub.json at the repo root
-#   Read-ScriptHubHashFile    optional scripthub.hashes.json (at -Path or the repo root)
-#   Get-ScriptHubIntegrity    Verified / Mismatch / NotListed / NoHashFile for one file
-#   Get-ScriptHubContentHash  SHA256 with CRLF normalized to LF for text files (so Windows checkouts and
-#                             GitHub archives hash the same)
+# Source resolution: a local folder or a downloaded GitHub repo, plus its scripthub.json and
+# scripthub.hashes.json. WPF-free.
 
 function Get-ScriptHubJsonValue {
     # Property of a ConvertFrom-Json object, or $null when missing (no ?. in 5.1).
@@ -362,7 +356,7 @@ function Get-ScriptHubSource {
 
 function Get-ScriptHubRunBlock {
     # Why Run is not allowed for a file at all (repo policy), or '' when it is. A hash mismatch is not a block:
-    # it needs an explicit "Run anyway" in the confirmation instead (SPEC 16.4).
+    # it needs an explicit "Run anyway" in the confirmation instead.
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory = $true)][pscustomobject]$Source, [AllowNull()][pscustomobject]$Integrity)
@@ -401,12 +395,8 @@ function ConvertTo-ScriptHubSourceErrorRecord {
     while ($inner -is [System.Management.Automation.MethodInvocationException] -or ($inner -is [System.Management.Automation.RuntimeException] -and $inner.InnerException -and $inner.GetType() -eq [System.Management.Automation.RuntimeException])) {
         $inner = $inner.InnerException
     }
-    if ($inner -is [System.IO.DirectoryNotFoundException]) {
-        return (New-Object System.Management.Automation.ErrorRecord -ArgumentList $inner, 'ScriptHub.FolderNotFound', ([System.Management.Automation.ErrorCategory]::ObjectNotFound), $Target)
-    }
-    if ($inner -is [System.ArgumentException]) {
-        return (New-Object System.Management.Automation.ErrorRecord -ArgumentList $inner, 'ScriptHub.InvalidArgument', ([System.Management.Automation.ErrorCategory]::InvalidArgument), $Target)
-    }
+    if ($inner -is [System.IO.DirectoryNotFoundException]) { return (New-ScriptHubErrorRecord -Exception $inner -Id 'FolderNotFound' -Target $Target) }
+    if ($inner -is [System.ArgumentException]) { return (New-ScriptHubErrorRecord -Exception $inner -Id 'InvalidArgument' -Target $Target) }
     $kind = Get-ScriptHubErrorKind -ErrorRecord $inner
     $map = @{
         NotFound  = @('ScriptHub.RepoNotFound', [System.Management.Automation.ErrorCategory]::ObjectNotFound)
@@ -419,4 +409,26 @@ function ConvertTo-ScriptHubSourceErrorRecord {
     $category = [System.Management.Automation.ErrorCategory]::NotSpecified
     if ($map.ContainsKey($kind)) { $id = $map[$kind][0]; $category = $map[$kind][1] }
     return (New-Object System.Management.Automation.ErrorRecord -ArgumentList $inner, $id, $category, $Target)
+}
+
+function New-ScriptHubErrorRecord {
+    # -Id FolderNotFound wraps a DirectoryNotFoundException (ObjectNotFound); any other Id an ArgumentException.
+    # Pass -Exception to wrap an existing one, or -Message to create it.
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an in-memory object only.')]
+    [OutputType([System.Management.Automation.ErrorRecord])]
+    param(
+        [Parameter(Mandatory = $true)][string]$Id,
+        [string]$Message,
+        [System.Exception]$Exception,
+        [AllowEmptyString()][string]$Target
+    )
+
+    $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+    if ($Id -eq 'FolderNotFound') {
+        $category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
+        if (-not $Exception) { $Exception = New-Object System.IO.DirectoryNotFoundException -ArgumentList $Message }
+    }
+    elseif (-not $Exception) { $Exception = New-Object System.ArgumentException -ArgumentList $Message }
+    return (New-Object System.Management.Automation.ErrorRecord -ArgumentList $Exception, ('ScriptHub.' + $Id), $category, $Target)
 }

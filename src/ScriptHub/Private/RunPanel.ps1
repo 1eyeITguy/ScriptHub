@@ -1,6 +1,6 @@
-# Run bar, parameter form, badges and the run confirmation (SPEC 7, 16.1, 16.1a). WPF side.
+# Run bar, parameter form, badges and the run confirmation. WPF side.
 # The decisions (defaults, value conversion, wrapper, history) live in Invoke-ScriptHubRun.ps1 (WPF-free).
-# Uses $script:UI (see Show-ScriptHubWindow.ps1).
+# Uses $script:UI (Show-ScriptHubWindow.ps1).
 
 $script:BadgeBrush = @{
     admin    = 'Brush.Badge.Admin'
@@ -75,7 +75,7 @@ function Add-ScriptHubTreeBadgeSlot {
 }
 
 function Invoke-ScriptHubBadgeScan {
-    # Queues every .ps1 for metadata parsing at idle priority (SPEC 16.1: "in the background for the whole tree").
+    # Queues every .ps1 for metadata parsing while the UI is idle, so the tree shows badges for all scripts.
     [CmdletBinding()]
     param([AllowEmptyCollection()][object[]]$Nodes)
 
@@ -83,12 +83,17 @@ function Invoke-ScriptHubBadgeScan {
     $queue = New-Object 'System.Collections.Generic.Queue[object]'
     foreach ($node in $Nodes) { $queue.Enqueue($node) }
     $ui.BadgeQueue = $queue
-    if (-not $ui.BadgeScanScheduled -and $queue.Count -gt 0) {
-        $ui.BadgeScanScheduled = $true
-        $null = $ui.Window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action] {
-                try { Invoke-ScriptHubBadgeScanStep } catch { Write-Verbose "Badge scan stopped: $($_.Exception.Message)" }
-            })
-    }
+    if (-not $ui.BadgeScanScheduled -and $queue.Count -gt 0) { Request-ScriptHubBadgeScanStep }
+}
+
+function Request-ScriptHubBadgeScanStep {
+    [CmdletBinding()]
+    param()
+
+    $script:UI.BadgeScanScheduled = $true
+    $null = $script:UI.Window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action] {
+            try { Invoke-ScriptHubBadgeScanStep } catch { Write-Verbose "Badge scan stopped: $($_.Exception.Message)" }
+        })
 }
 
 function Invoke-ScriptHubBadgeScanStep {
@@ -118,16 +123,8 @@ function Invoke-ScriptHubBadgeScanStep {
         }
         catch { Write-Verbose "Could not read badges for $($node.RelativePath): $($_.Exception.Message)" }
     }
-    if ($queue.Count -gt 0) {
-        $ui.BadgeScanScheduled = $true
-        $null = $ui.Window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action] {
-                try { Invoke-ScriptHubBadgeScanStep } catch { Write-Verbose "Badge scan stopped: $($_.Exception.Message)" }
-            })
-    }
-    else {
-        # Synopses and tags are known now: a name search can match them.
-        Complete-ScriptHubSearchScan
-    }
+    if ($queue.Count -gt 0) { Request-ScriptHubBadgeScanStep }
+    else { Complete-ScriptHubSearchScan }   # synopses and tags are known now: a name search can match them
 }
 
 function Sync-ScriptHubTreeBadge {
@@ -320,7 +317,7 @@ function Sync-ScriptHubRunPanel {
 }
 
 function Get-ScriptHubFormState {
-    # Per-script form values for this session (SPEC 16.1a: remembers last values per script).
+    # Per-script form values, kept for this session.
     [CmdletBinding()]
     param()
 

@@ -1,5 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
-# Phase 4: GitHub source (zip extraction, cache, offline fallback), scripthub.json, integrity, update notice.
+# GitHub source (zip extraction, cache, offline fallback), scripthub.json, integrity, update notice.
 # No network: downloads are mocked and zips are built in TestDrive. Must pass under 5.1 and 7.
 
 BeforeAll {

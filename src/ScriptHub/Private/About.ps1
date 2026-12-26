@@ -1,35 +1,11 @@
-# About ScriptHub: version, author and links (toolbar info button / F1).
-# Get-ScriptHubAboutInfo / ConvertTo-ScriptHubAboutText are WPF-free; Show-ScriptHubAbout is the dialog.
-
-# Used when the module was loaded without its manifest (dev runs that import the .psm1 directly).
-$script:AboutDefaults = @{
-    Author     = 'Matthew Miles'
-    Copyright  = '(c) 2026 Matthew Miles. MIT License.'
-    ProjectUri = 'https://github.com/1eyeITguy/ScriptHub'
-    LicenseUri = 'https://github.com/1eyeITguy/ScriptHub/blob/main/LICENSE'
-}
+# About dialog (toolbar info button / F1). The info and the "Copy details" text are built WPF-free.
 
 function Get-ScriptHubAboutInfo {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([pscustomobject]$Environment)
 
-    $author = $script:AboutDefaults.Author
-    $copyright = $script:AboutDefaults.Copyright
-    $projectUri = $script:AboutDefaults.ProjectUri
-    $licenseUri = $script:AboutDefaults.LicenseUri
-    $module = $ExecutionContext.SessionState.Module
-    if ($module -and $module.Version -gt [version]'0.0') {
-        if ($module.Author) { $author = [string]$module.Author }
-        if ($module.Copyright) { $copyright = [string]$module.Copyright }
-        $psData = $null
-        if ($module.PrivateData -is [hashtable] -and $module.PrivateData.ContainsKey('PSData')) { $psData = $module.PrivateData['PSData'] }
-        if ($psData -is [hashtable]) {
-            if ($psData['ProjectUri']) { $projectUri = ([string]$psData['ProjectUri']).TrimEnd('/') }
-            if ($psData['LicenseUri']) { $licenseUri = [string]$psData['LicenseUri'] }
-        }
-    }
-
+    $projectUri = $script:ModuleInfo.ProjectUri
     $isDev = ($script:ModuleVersion -eq [version]'0.0.0')
     $versionText = 'Development build (not a release)'
     $releaseUri = $projectUri + '/releases'
@@ -50,12 +26,12 @@ function Get-ScriptHubAboutInfo {
         Maturity    = $script:ModuleMaturity
         VersionText = $versionText
         Description = 'Browse a folder of scripts in a GitHub repo, a network share or on disk, read them with syntax highlighting, and run one in a new PowerShell window with a single click. Runs on Windows PowerShell 5.1 and PowerShell 7.'
-        Author      = $author
-        Copyright   = $copyright
+        Author      = $script:ModuleInfo.Author
+        Copyright   = $script:ModuleInfo.Copyright
         ProjectUri  = $projectUri
         ReleaseUri  = $releaseUri
         IssuesUri   = $projectUri + '/issues'
-        LicenseUri  = $licenseUri
+        LicenseUri  = $script:ModuleInfo.LicenseUri
         PowerShell  = $psText
         Windows     = [string][System.Environment]::OSVersion.Version
         ModulePath  = [string]$script:ModuleRoot

@@ -1,5 +1,5 @@
 # Right-pane viewer: highlighted code (RichTextBox + gutter), Markdown preview, large-file plain text,
-# Copy and the toast. Uses $script:UI (see Show-ScriptHubWindow.ps1).
+# Copy and the toast. Uses $script:UI (Show-ScriptHubWindow.ps1).
 
 $script:DocCacheSize = 20
 

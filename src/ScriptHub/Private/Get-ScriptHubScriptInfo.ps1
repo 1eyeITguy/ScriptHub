@@ -1,4 +1,4 @@
-# Script metadata (SPEC 9, 16.1, 16.1a). WPF-free.
+# Script metadata: help, #Requires, the scripthub: header, param() block and badges. WPF-free.
 # Sources, later overriding earlier: #Requires, comment-based help, a "# scripthub:" header line.
 # (scripthub.json per-file overrides arrive with the GitHub source in phase 4.)
 
@@ -195,7 +195,7 @@ function ConvertTo-ScriptHubParameterInfo {
     }
     if ($setInfo.Count -eq 0) { $setInfo.Add([pscustomobject]@{ Set = $script:AllParameterSets; Mandatory = $false }) }
 
-    # Control kind (SPEC 16.1a)
+    # Which form control the parameter gets
     $kind = 'unsupported'
     $choices = [string[]]@()
     $type = $staticType
@@ -265,7 +265,7 @@ function Get-ScriptHubParameterForSet {
 }
 
 function Get-ScriptHubBadge {
-    # Badges for the tree and the header (SPEC 16.1).
+    # Badges for the tree and the header.
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory = $true)][pscustomobject]$Metadata)

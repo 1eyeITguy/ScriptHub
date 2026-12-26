@@ -1,12 +1,8 @@
-# Running scripts (SPEC 7, 16.1a). WPF-free so it can be unit-tested and used headless.
-#
-# Flow: Get-ScriptHubRunDefault (shell/elevation preselection) -> Get-ScriptHubRunParameter (form values to
-# typed values) -> Build-ScriptHubRunPlan (writes run.ps1 + run.clixml) -> Invoke-ScriptHubRun (new window)
-# -> Write-ScriptHubRunHistory.
+# Running scripts. WPF-free so it can be unit tested.
 #
 # Parameter values never touch a command line. They are serialized with PowerShell's own serializer
 # (CliXML) and splatted by a constant wrapper script. CliXML keeps strings, numbers, booleans, arrays and
-# dates exactly, on 5.1 and 7 alike. (JSON was the spec's suggestion, but ConvertFrom-Json in PowerShell 7
+# dates exactly, on 5.1 and 7 alike. (Not JSON: ConvertFrom-Json in PowerShell 7
 # turns date-like strings into DateTime, which would corrupt a [string] value such as "2026-12-24".)
 
 $script:RunWrapperText = @'
@@ -60,7 +56,7 @@ function Get-ScriptHubShellLabel {
 }
 
 function Get-ScriptHubRunDefault {
-    # Run bar preselection (SPEC 7, 16.1): script metadata first, then the remembered choice, then pwsh if present.
+    # Run bar preselection: script metadata first, then the remembered choice, then pwsh if present.
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -343,7 +339,7 @@ function Build-ScriptHubRunPlan {
     [System.IO.File]::WriteAllText($dataPath, [System.Management.Automation.PSSerializer]::Serialize($data, 5), $utf8Bom)
     [System.IO.File]::WriteAllText($wrapperPath, $script:RunWrapperText, $utf8Bom)
 
-    # One explicitly quoted argument string (SPEC 3.1). Paths can't contain '"', so quoting is safe.
+    # One explicitly quoted argument string. Paths can't contain '"', so quoting is safe.
     $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass{0} -File "{1}"' -f $(if ($NoExit) { ' -NoExit' } else { '' }), $wrapperPath
 
     $verb = ''

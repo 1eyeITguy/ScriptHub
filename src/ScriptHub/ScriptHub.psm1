@@ -1,41 +1,44 @@
-# ScriptHub module loader. Must stay compatible with Windows PowerShell 5.1 (see SPEC 3.1).
+# ScriptHub module loader. Everything here must also run on Windows PowerShell 5.1.
 Set-StrictMode -Version 2.0
 
 $script:ModuleRoot = $PSScriptRoot
-$script:UI = $null   # window state while the GUI is open (see Private/Show-ScriptHubWindow.ps1)
+$script:UI = $null   # window state while the GUI is open (Show-ScriptHubWindow.ps1)
 
-# Version and maturity are read from ScriptHub.psd1 with the PowerShell parser (SafeGetValue: data only, no code
-# runs). The module's own info can't be used: while this file runs, its Version is still 0.0. Import-PowerShellDataFile
-# is avoided on purpose: when 5.1 inherits PowerShell 7's PSModulePath it can resolve to an unloadable copy.
-$script:ModuleVersion = [version]'0.0.0'   # 0.0.0 = dev build (no manifest next to this file)
+# Version, maturity and project links come from ScriptHub.psd1, read with the parser (SafeGetValue runs no code).
+# The module's own info can't be used: while this file runs its Version is still 0.0. Import-PowerShellDataFile is
+# avoided because 5.1 started from PowerShell 7 inherits a PSModulePath where it can resolve to an unloadable copy.
+$script:ModuleVersion = [version]'0.0.0'   # 0.0.0 = dev build
 $script:ModuleMaturity = 'Alpha'
+$script:ModuleInfo = @{
+    Author     = 'Matthew Miles'
+    Copyright  = '(c) 2026 Matthew Miles. MIT License.'
+    ProjectUri = 'https://github.com/1eyeITguy/ScriptHub'
+    LicenseUri = 'https://github.com/1eyeITguy/ScriptHub/blob/main/LICENSE'
+}
 $manifestPath = Join-Path $PSScriptRoot 'ScriptHub.psd1'
 if (Test-Path -LiteralPath $manifestPath) {
     try {
         $manifestAst = [System.Management.Automation.Language.Parser]::ParseFile($manifestPath, [ref]$null, [ref]$null)
-        $manifestTable = $manifestAst.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $false)
-        $manifestData = $manifestTable.SafeGetValue()
-        if ($manifestData['ModuleVersion']) {
-            $script:ModuleVersion = [version]$manifestData['ModuleVersion']
+        $manifest = $manifestAst.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $false).SafeGetValue()
+        $psData = @{}
+        if ($manifest['PrivateData'] -is [hashtable] -and $manifest['PrivateData']['PSData'] -is [hashtable]) { $psData = $manifest['PrivateData']['PSData'] }
+        foreach ($key in 'Author', 'Copyright') { if ($manifest[$key]) { $script:ModuleInfo[$key] = [string]$manifest[$key] } }
+        foreach ($key in 'ProjectUri', 'LicenseUri') { if ($psData[$key]) { $script:ModuleInfo[$key] = ([string]$psData[$key]).TrimEnd('/') } }
+        if ($manifest['ModuleVersion']) {
+            $script:ModuleVersion = [version]$manifest['ModuleVersion']
             $script:ModuleMaturity = 'Stable'
-            $psData = $null
-            if ($manifestData['PrivateData'] -is [hashtable]) { $psData = $manifestData['PrivateData']['PSData'] }
-            if ($psData -is [hashtable]) {
-                foreach ($tag in @($psData['Tags'])) {
-                    if ($tag -eq 'Alpha' -or $tag -eq 'Beta') { $script:ModuleMaturity = $tag }
-                }
-            }
+            foreach ($tag in @($psData['Tags'])) { if ($tag -eq 'Alpha' -or $tag -eq 'Beta') { $script:ModuleMaturity = $tag } }
         }
     }
-    catch { Write-Verbose "Could not read the version from ${manifestPath}: $($_.Exception.Message)" }
+    catch { Write-Verbose "Could not read ${manifestPath}: $($_.Exception.Message)" }
 }
-Remove-Variable -Name manifestPath, manifestAst, manifestTable, manifestData, psData, tag -ErrorAction SilentlyContinue
+Remove-Variable -Name manifestPath, manifestAst, manifest, psData, key, tag -ErrorAction SilentlyContinue
+
 foreach ($folder in @('Private', 'Public')) {
-    $folderPath = Join-Path $PSScriptRoot $folder
-    foreach ($file in @(Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name)) {
+    foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot $folder) -Filter '*.ps1' -File | Sort-Object Name)) {
         . $file.FullName
     }
 }
-Remove-Variable -Name folder, folderPath, file -ErrorAction SilentlyContinue
+Remove-Variable -Name folder, file -ErrorAction SilentlyContinue
 
 Export-ModuleMember -Function 'Start-ScriptHub', 'Clear-ScriptHubCache', 'Update-ScriptHubHashes'

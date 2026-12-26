@@ -69,7 +69,7 @@
                 <TextBlock x:Name="TxtBanner" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
-        <!-- Update notice (SPEC 16.5; Background.ps1) -->
+        <!-- Update notice (Background.ps1) -->
         <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="{DynamicResource Brush.Badge}"
                 BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,7,8,7">
             <DockPanel LastChildFill="True">
@@ -101,7 +101,7 @@
                 <DockPanel>
                     <TextBlock x:Name="TxtTreeHeader" DockPanel.Dock="Top" Margin="20,10,12,6" FontSize="11" FontWeight="SemiBold"
                                Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
-                    <!-- Tree search (SPEC 6): names, paths, synopsis, tag:; the toggle searches file contents -->
+                    <!-- Tree search: names, paths, synopsis, tag:; the toggle searches file contents -->
                     <Grid DockPanel.Dock="Top" Margin="12,0,10,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -200,7 +200,7 @@
                                             <Setter TargetName="Glyph" Property="Text" Value="&#xE756;"/>
                                             <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Shell}"/>
                                         </DataTrigger>
-                                        <!-- Phase 5: virtual folders, favorite star, detail text (TreeSearch.ps1) -->
+                                        <!-- Favorites / Recent folders, favorite star, detail text (TreeSearch.ps1) -->
                                         <DataTrigger Binding="{Binding Kind}" Value="favorites">
                                             <Setter TargetName="Glyph" Property="Text" Value="&#xE735;"/>
                                             <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Favorite}"/>
@@ -276,7 +276,7 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Run bar (SPEC 7) -->
+                <!-- Run bar -->
                 <Border x:Name="RunBar" DockPanel.Dock="Bottom" Background="{DynamicResource Brush.RunBar}"
                         BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="16,7,10,7">
                     <DockPanel LastChildFill="True">
@@ -310,7 +310,7 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Parameter form (SPEC 16.1a), built in code from the script's param() block -->
+                <!-- Parameter form, built in code from the script's param() block -->
                 <Border x:Name="ParamHost" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="{DynamicResource Brush.RunBar}"
                         BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0">
                     <DockPanel>

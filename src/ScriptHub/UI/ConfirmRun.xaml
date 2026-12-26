@@ -1,5 +1,5 @@
 <!--
-    Run confirmation (SPEC 7). Shown before every run unless "Don't ask again for this session" was ticked.
+    Run confirmation. Shown before every run unless "Don't ask again for this session" was ticked.
     The detail rows are added in code (RunPanel.ps1). Theme + control dictionaries are merged at runtime.
 -->
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

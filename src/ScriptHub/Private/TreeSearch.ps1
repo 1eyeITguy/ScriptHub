@@ -1,4 +1,4 @@
-# Tree search and the tree's display model (SPEC 6 "Two searches", 16.1 tag: filter, 16.2 Favorites/Recent).
+# Tree search (names, tag: filter, file contents) and the tree's display model, Favorites and Recent included.
 # WPF-free so it can be unit tested. The window binds the TreeView to display nodes built here; the data
 # nodes from Get-ScriptTree are never changed, so clearing a search restores the tree exactly.
 #
@@ -163,7 +163,7 @@ function Get-ScriptHubTreeDisplay {
             foreach ($path in $group.Paths) {
                 if (-not $path -or -not $seen.Add($path)) { continue }
                 $file = $byPath[$path.ToLowerInvariant()]
-                if ($null -eq $file) { continue }   # missing in this ref / folder: hidden, not deleted (16.2)
+                if ($null -eq $file) { continue }   # missing in this ref / folder: hidden, not deleted
                 $folder = ''
                 $slash = $file.RelativePath.LastIndexOf('/')
                 if ($slash -gt 0) { $folder = $file.RelativePath.Substring(0, $slash) }

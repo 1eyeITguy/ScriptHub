@@ -1,4 +1,4 @@
-# PSScriptAnalyzer settings (SPEC 3.1, 17.4). The PSUseCompatible* rules fail the build on syntax,
+# PSScriptAnalyzer settings. The PSUseCompatible* rules fail the build on syntax,
 # cmdlets, commands or types that Windows PowerShell 5.1 (or PowerShell 7) doesn't have.
 @{
     Severity     = @('Error', 'Warning')

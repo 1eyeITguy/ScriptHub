@@ -109,16 +109,14 @@ function Start-ScriptHub {
         $repoParts = $Repo.Trim('/', '\') -split '[/\\]', 2
         if ($repoParts.Count -gt 1 -and $repoParts[1]) {
             if ($Path) {
-                $exception = New-Object System.ArgumentException -ArgumentList ('Give the folder once: either -Repo {0} or -Path {1}, not both.' -f $Repo, $Path)
-                $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.InvalidArgument', ([System.Management.Automation.ErrorCategory]::InvalidArgument), $Repo))
+                $PSCmdlet.ThrowTerminatingError((New-ScriptHubErrorRecord -Id 'InvalidArgument' -Target $Repo -Message ('Give the folder once: either -Repo {0} or -Path {1}, not both.' -f $Repo, $Path)))
             }
             $Path = $repoParts[1]
         }
         $Repo = $repoParts[0]
         try { Assert-ScriptHubRepoName -Owner $Owner -Repo $Repo -Ref $Ref }
         catch {
-            $exception = New-Object System.ArgumentException -ArgumentList $_.Exception.Message
-            $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.InvalidRepo', ([System.Management.Automation.ErrorCategory]::InvalidArgument), ('{0}/{1}' -f $Owner, $Repo)))
+            $PSCmdlet.ThrowTerminatingError((New-ScriptHubErrorRecord -Id 'InvalidRepo' -Target ('{0}/{1}' -f $Owner, $Repo) -Message $_.Exception.Message))
         }
         $sourceArguments['Owner'] = $Owner
         $sourceArguments['Repo'] = $Repo
@@ -129,15 +127,13 @@ function Start-ScriptHub {
         $resolved = $null
         try { $resolved = (Resolve-Path -LiteralPath $LocalPath -ErrorAction Stop).ProviderPath } catch { $resolved = $null }
         if (-not $resolved -or -not [System.IO.Directory]::Exists($resolved)) {
-            $exception = New-Object System.IO.DirectoryNotFoundException -ArgumentList "Folder not found: $LocalPath"
-            $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.FolderNotFound', ([System.Management.Automation.ErrorCategory]::ObjectNotFound), $LocalPath))
+            $PSCmdlet.ThrowTerminatingError((New-ScriptHubErrorRecord -Id 'FolderNotFound' -Target $LocalPath -Message "Folder not found: $LocalPath"))
         }
         $sourceArguments['LocalPath'] = ConvertTo-ScriptHubUncPath -Path $resolved
     }
     if ($Path) {
         if (-not (Test-ScriptHubRelativePath -Path $Path)) {
-            $exception = New-Object System.ArgumentException -ArgumentList "-Path must be a folder inside the repo: $Path"
-            $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.InvalidArgument', ([System.Management.Automation.ErrorCategory]::InvalidArgument), $Path))
+            $PSCmdlet.ThrowTerminatingError((New-ScriptHubErrorRecord -Id 'InvalidArgument' -Target $Path -Message "-Path must be a folder inside the repo: $Path"))
         }
         $sourceArguments['Path'] = $Path
     }

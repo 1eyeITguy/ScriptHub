@@ -27,7 +27,7 @@ function Update-ScriptHubHashes {
     .EXAMPLE
         Update-ScriptHubHashes -Path .\scripts
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Name defined by the spec (one file of many hashes).')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'One file holding many hashes.')]
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([pscustomobject])]
     param(
@@ -38,14 +38,12 @@ function Update-ScriptHubHashes {
     $root = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
     if (-not [System.IO.Directory]::Exists($root)) { throw "Folder not found: $Path" }
     $tree = Get-ScriptTree -Root $root -Include $Include
-    $files = @(Get-ScriptTreeNode -Tree $tree -FilesOnly | Sort-Object -Property RelativePath -CaseSensitive)
     # Ordinal order so the file is identical on every machine.
-    [string[]]$keys = foreach ($file in $files) { $file.RelativePath }
-    $nodes = [object[]]$files
-    if ($keys.Length -gt 1) { [Array]::Sort($keys, $nodes, [StringComparer]::Ordinal) }
+    $sorted = New-Object 'System.Collections.Generic.SortedDictionary[string,string]' -ArgumentList ([StringComparer]::Ordinal)
+    foreach ($node in @(Get-ScriptTreeNode -Tree $tree -FilesOnly)) { $sorted[$node.RelativePath] = $node.FullPath }
 
     $hashes = [ordered]@{}
-    foreach ($node in $nodes) { $hashes[$node.RelativePath] = Get-ScriptHubContentHash -Path $node.FullPath }
+    foreach ($entry in $sorted.GetEnumerator()) { $hashes[$entry.Key] = Get-ScriptHubContentHash -Path $entry.Value }
 
     $target = Join-Path -Path $root -ChildPath 'scripthub.hashes.json'
     $generated = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)

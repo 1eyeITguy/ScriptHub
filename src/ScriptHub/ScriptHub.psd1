@@ -19,7 +19,7 @@
 
     PrivateData          = @{
         PSData = @{
-            # 'Alpha' / 'Beta' is the maturity label (see SPEC 17.1). Remove it when declared stable.
+            # 'Alpha' / 'Beta' is the maturity label. Remove it when declared stable.
             Tags         = @('Alpha', 'WPF', 'GUI', 'Scripts', 'GitHub', 'Windows', 'PSEdition_Desktop', 'PSEdition_Core')
             LicenseUri   = 'https://github.com/1eyeITguy/ScriptHub/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/1eyeITguy/ScriptHub'

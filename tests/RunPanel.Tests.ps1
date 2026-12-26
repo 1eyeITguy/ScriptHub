@@ -1,5 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
-# Phase 3 WPF smoke tests: the XAML loads with the themes, and the confirmation dialog and badge pills build.
+# WPF smoke tests: the XAML loads with the themes, and the confirmation dialog and badge pills build.
 # Needs an STA thread (pwsh and powershell.exe both default to STA); skipped otherwise.
 
 BeforeAll {

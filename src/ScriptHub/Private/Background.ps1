@@ -1,4 +1,4 @@
-# Background work for the window (SPEC 5, 16.5): downloads and the update check run in a separate runspace
+# Background work for the window: downloads and the update check run in a separate runspace
 # so the UI thread keeps painting. The runspace imports this module by path and calls private functions
 # through the module's scope. Results come back as live objects (same process, no serialization).
 
@@ -67,16 +67,6 @@ function Stop-ScriptHubBackgroundJob {
     try { $null = $Job.PowerShell.BeginStop($null, $null) } catch { Write-Verbose "Could not stop the background task: $($_.Exception.Message)" }
 }
 
-function Format-ScriptHubByteSize {
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([long]$Bytes)
-
-    if ($Bytes -ge 1MB) { return ('{0:N1} MB' -f ($Bytes / 1MB)) }
-    if ($Bytes -ge 1KB) { return ('{0:N0} KB' -f ($Bytes / 1KB)) }
-    return ('{0} bytes' -f $Bytes)
-}
-
 function Get-ScriptHubProgressText {
     # "Downloading main... 1.2 MB of 3.4 MB" from the shared progress table.
     [CmdletBinding()]
@@ -89,8 +79,8 @@ function Get-ScriptHubProgressText {
         if ($Progress['Ref']) { $text += ' ' + [string]$Progress['Ref'] }
         $bytes = [long]$Progress['Bytes']
         $total = [long]$Progress['Total']
-        if ($bytes -gt 0 -and $total -gt 0) { $text += ('... {0} of {1}' -f (Format-ScriptHubByteSize -Bytes $bytes), (Format-ScriptHubByteSize -Bytes $total)) }
-        elseif ($bytes -gt 0) { $text += ('... {0}' -f (Format-ScriptHubByteSize -Bytes $bytes)) }
+        if ($bytes -gt 0 -and $total -gt 0) { $text += ('... {0} of {1}' -f (Format-ScriptHubFileSize -Bytes $bytes), (Format-ScriptHubFileSize -Bytes $total)) }
+        elseif ($bytes -gt 0) { $text += ('... {0}' -f (Format-ScriptHubFileSize -Bytes $bytes)) }
         else { $text += '...' }
         return $text
     }

@@ -1,5 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
-# Phase 3: script metadata/badges, Run defaults, parameter conversion, the wrapper, history (all WPF-free).
+# Script metadata/badges, Run defaults, parameter conversion, the wrapper, history (all WPF-free).
 # Must pass under both powershell.exe (5.1) and pwsh (7). Non-ASCII is built with [char] so this file stays ASCII.
 
 BeforeAll {

@@ -515,7 +515,7 @@
         </Setter>
     </Style>
 
-    <!-- ===== Phase 3: CheckBox, ComboBox, form TextBox (placeholder in Tag), badges ===== -->
+    <!-- ===== CheckBox, ComboBox, form TextBox (placeholder in Tag), badges ===== -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
         <Setter Property="Background" Value="{DynamicResource Brush.Input}"/>
@@ -688,7 +688,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
-    <!-- ===== Phase 5: icon toggle, context menu ===== -->
+    <!-- ===== Icon toggle, context menu ===== -->
     <!-- Small toggle that looks like a toolbar button; checked = accent background -->
     <Style x:Key="IconToggle" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent"/>
