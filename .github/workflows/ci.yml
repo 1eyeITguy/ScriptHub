@@ -13,7 +13,15 @@ jobs:
     name: PSScriptAnalyzer
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repo uses SHA-256 object IDs, which actions/checkout can't fetch.
+      - name: Checkout
+        shell: pwsh
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}"
+          git fetch --quiet --depth 1 origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --oneline
 
       - name: Install PSScriptAnalyzer
         shell: pwsh
@@ -34,7 +42,15 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - uses: actions/checkout@v4
+      # This repo uses SHA-256 object IDs, which actions/checkout can't fetch.
+      - name: Checkout
+        shell: pwsh
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}"
+          git fetch --quiet --depth 1 origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --oneline
 
       - name: Install Pester
         run: |
