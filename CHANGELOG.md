@@ -6,6 +6,8 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+## [26.12.26.2] - 2026-12-26
+
 ### Added
 
 - Launcher template: a blank `$HubVer` means "the newest ScriptHub release".
@@ -107,5 +109,6 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
   - Pester tests (run under both 5.1 and 7), PSScriptAnalyzer settings with 5.1 compatibility rules, and CI workflow.
   - `build/New-ScriptHubVersion.ps1` for date-based versions.
 
-[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.1...HEAD
+[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.2...HEAD
+[26.12.26.2]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.1...v26.12.26.2
 [26.12.26.1]: https://github.com/1eyeITguy/ScriptHub/releases/tag/v26.12.26.1

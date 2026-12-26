@@ -20,7 +20,7 @@ param(
     [string[]]$Include,
     [switch]$NoUpdateCheck,
 
-    # ScriptHub release tag (e.g. v26.12.26.1). Default: the newest release, or the main branch if there is none.
+    # ScriptHub release tag (e.g. v26.12.26.2). Default: the newest release, or the main branch if there is none.
     [string]$HubVer
 )
 

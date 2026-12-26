@@ -1,4 +1,4 @@
-# ScriptHub launcher template - launcher version 26.12.26.1
+# ScriptHub launcher template - launcher version 26.12.26.2
 #
 # Copy this file into your own repo, fill in the four values below, and point a short URL at the raw file:
 #     iex (irm https://scripts.example.com)
@@ -11,7 +11,7 @@
     $Owner  = 'your-github-user'    # owner of the scripts repo
     $Repo   = 'my-scripts'          # the scripts repo
     $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
-    $HubVer = 'v26.12.26.1'         # pinned ScriptHub release tag (YY.M.D.N), or '' for the newest release
+    $HubVer = 'v26.12.26.2'         # pinned ScriptHub release tag (YY.M.D.N), or '' for the newest release
     $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
 
     $HubRepo = '1eyeITguy/ScriptHub'
