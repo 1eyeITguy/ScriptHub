@@ -114,6 +114,15 @@ Describe 'Get-ScriptHubScriptInfo: scripthub header' {
         $info.Badges.Name | Should -Be @('Admin', 'PS 7+', 'Reboot', 'custom')
     }
 
+    It 'reads the header in CRLF files, after a help block too' -ForEach @(@{ Eol = "`n" }, @{ Eol = "`r`n" }) {
+        $text = (@('<#', '.SYNOPSIS', '    Does x.', '#>', '# scripthub: tags=readonly; shell=pwsh; elevate=false', "'x'") -join $Eol)
+        $info = Get-Info -Text $text
+        $info.Tags | Should -Be @('readonly')
+        $info.PreferredShell | Should -Be 'pwsh'
+        $info.Elevate | Should -BeFalse
+        $info.Synopsis | Should -Be 'Does x.'
+    }
+
     It 'turns the elevation default off with elevate=false' {
         (Get-Info -Text "# scripthub: elevate=false`n'x'").Elevate | Should -BeFalse
     }

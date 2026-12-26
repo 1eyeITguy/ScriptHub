@@ -16,6 +16,10 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 - Tree context menu: add/remove favorite, copy path, copy raw URL, open on GitHub, open containing folder.
 - Reopens the last selected file; open folders stay open when the tree is rebuilt.
 
+### Fixed
+
+- The `# scripthub:` header (tags, shell, elevate) was ignored in files with Windows (CRLF) line endings.
+
 ## [26.12.26.1] - 2026-12-26
 
 ### Added

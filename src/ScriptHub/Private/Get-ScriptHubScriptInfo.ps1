@@ -2,7 +2,7 @@
 # Sources, later overriding earlier: #Requires, comment-based help, a "# scripthub:" header line.
 # (scripthub.json per-file overrides arrive with the GitHub source in phase 4.)
 
-$script:HeaderRegex = New-Object System.Text.RegularExpressions.Regex -ArgumentList '(?im)^[ \t]*#[ \t]*scripthub:[ \t]*(?<body>[^\r\n]*)$'
+$script:HeaderRegex = New-Object System.Text.RegularExpressions.Regex -ArgumentList '(?im)^[ \t]*#[ \t]*scripthub:[ \t]*(?<body>[^\r\n]*)(?=\r?$)'   # \r?: in .NET, $ never matches before \r (CRLF files)
 $script:AllParameterSets = '__AllParameterSets'
 
 function Get-ScriptHubScriptInfo {
