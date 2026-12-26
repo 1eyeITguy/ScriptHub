@@ -6,6 +6,17 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+### Added
+
+- About window (toolbar info button or `F1`): version, author, links to the project, release notes, issues and
+  license, and Copy details for bug reports. The version also shows next to the name in the toolbar.
+- Launcher template prints the ScriptHub version it downloads and the one it starts.
+
+### Fixed
+
+- Releases showed "ScriptHub dev" and skipped the update check: the version was read before PowerShell had
+  applied the manifest. It is now read from ScriptHub.psd1 directly.
+
 ## [26.12.26.2] - 2026-12-26
 
 ### Added

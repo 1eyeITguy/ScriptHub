@@ -52,6 +52,7 @@
             $HubVer = [string]$latest.tag_name
             Write-Verbose "Newest ScriptHub release: $HubVer"
         }
+        Write-Information -MessageData ('Downloading ScriptHub {0}' -f $HubVer) -InformationAction Continue
         Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/{0}/archive/refs/tags/{1}.zip' -f $HubRepo, $HubVer) -OutFile $zip -UserAgent 'ScriptHub-launcher'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $work)   # .NET 4.6.2+ rejects paths outside $work
@@ -82,7 +83,8 @@
     # 2. Import and launch: the fresh download, or the saved copy when offline.
     $module = Join-Path $moduleHome 'ScriptHub.psd1'
     if ($manifest -and -not $saved) { $module = $manifest.FullName }   # downloaded, but the saved copy could not be replaced
-    Import-Module $module -Force
+    $loaded = Import-Module $module -Force -PassThru | Select-Object -First 1
+    Write-Information -MessageData ('Starting ScriptHub {0} (close the window to return here)' -f $loaded.Version) -InformationAction Continue
 
     $arguments = @{ Owner = $Owner; Repo = $Repo }
     if ($Path) { $arguments['Path'] = $Path }

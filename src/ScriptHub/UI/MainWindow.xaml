@@ -24,6 +24,10 @@
         <Border Grid.Row="0" Background="{DynamicResource Brush.Toolbar}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
             <DockPanel Margin="12,0,8,0" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnAbout" Style="{DynamicResource ToolbarButton}" Height="28" Margin="0,0,2,0"
+                            ToolTip="About ScriptHub (F1)" AutomationProperties.Name="About ScriptHub">
+                        <TextBlock Text="&#xE946;" FontFamily="{DynamicResource Font.Icons}" FontSize="14"/>
+                    </Button>
                     <Button x:Name="BtnTheme" Style="{DynamicResource ToolbarButton}" Height="28"
                             ToolTip="Toggle light/dark theme" AutomationProperties.Name="Toggle theme">
                         <TextBlock x:Name="TxtThemeGlyph" Text="&#xE706;" FontFamily="{DynamicResource Font.Icons}" FontSize="14"/>
@@ -34,6 +38,8 @@
                                Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <TextBlock Text="ScriptHub" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"
                                Foreground="{DynamicResource Brush.TextStrong}"/>
+                    <TextBlock x:Name="TxtBrandVersion" Margin="7,2,0,0" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.TextMuted}" ToolTip="About ScriptHub (F1)" Cursor="Hand"/>
                     <TextBlock x:Name="TxtSource" Margin="14,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis" MaxWidth="600"/>
                     <Button x:Name="BtnRefresh" Style="{DynamicResource ToolbarButton}" Height="28" Margin="10,0,0,0"

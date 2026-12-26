@@ -92,6 +92,8 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
   views. Right-click a recent script to remove it, or the Recent folder to clear it (the run log is kept)
 - Right-click a file for Copy path, Copy raw URL / Open on GitHub (GitHub sources) and Open containing folder
 - Reopens the file you had selected last time
+- The version shows next to the name in the toolbar; the **About** button (or `F1`) has the author, links to the
+  project, release notes and issues, and **Copy details** (version, PowerShell, Windows, source) for bug reports
 
 ## GitHub repos
 
@@ -212,6 +214,7 @@ it), so it doesn't mark a script as 5.1-only.
 | `Ctrl+Enter` | Run the selected script (with confirmation) |
 | `Ctrl+Shift+F` | Search the tree (`Esc` clears; `Down` / `Enter` moves to the first result) |
 | `Ctrl+D` | Add or remove the current file from Favorites |
+| `F1` | About ScriptHub (version, links, Copy details for bug reports) |
 
 ## Development
 

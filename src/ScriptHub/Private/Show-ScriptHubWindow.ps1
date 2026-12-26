@@ -52,7 +52,7 @@ function Show-ScriptHubWindow {
     }
     $names = @(
         'BtnTheme', 'TxtThemeGlyph', 'TxtSource', 'BtnRefresh', 'ColTree', 'TxtTreeHeader', 'TreeFiles', 'TxtTreeEmpty',
-        'TxtSearch', 'BtnSearchClear', 'TglSearchContent', 'TxtSearchInfo', 'BtnFavorite', 'TxtFavoriteGlyph',
+        'BtnAbout', 'TxtBrandVersion', 'TxtSearch', 'BtnSearchClear', 'TglSearchContent', 'TxtSearchInfo', 'BtnFavorite', 'TxtFavoriteGlyph',
         'TxtFilePath', 'TxtFileSize', 'TxtFileNotice', 'MdModeHost', 'RbSource', 'RbPreview', 'BtnCopy',
         'CodeView', 'RtbGutter', 'RtbCode', 'TxtCode', 'MdPreview', 'TxtViewerMessage', 'Toast', 'TxtToast',
         'MetaRow', 'PnlBadges', 'TxtSynopsis', 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated',
@@ -74,6 +74,9 @@ function Show-ScriptHubWindow {
     Sync-ScriptHubThemeButton
     Sync-ScriptHubSourceDisplay
     $ui.TxtStatusVersion.Text = Get-ScriptHubVersionLabel
+    $ui.TxtBrandVersion.Text = $(if ($script:ModuleVersion -eq [version]'0.0.0') { 'dev' } elseif ($script:ModuleMaturity -ne 'Stable') { '{0} {1}' -f $script:ModuleVersion, $script:ModuleMaturity } else { [string]$script:ModuleVersion })
+    $ui.BtnAbout.Add_Click({ try { Show-ScriptHubAbout } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
+    $ui.TxtBrandVersion.Add_MouseLeftButtonUp({ try { Show-ScriptHubAbout } catch { Show-ScriptHubUiError -ErrorRecord $_ } })
     $ui.TxtStatusShell.Text = $ui.Environment.ShellLabel
     Sync-ScriptHubPwshDisplay
     $elevatedText = if ($ui.Environment.IsSystem) { 'SYSTEM' } elseif ($ui.Environment.IsElevated) { 'Yes' } else { 'No' }
@@ -164,6 +167,10 @@ function Show-ScriptHubWindow {
                 if ($ctrlShift -and $evt.Key -eq [System.Windows.Input.Key]::F) {
                     $null = $script:UI.TxtSearch.Focus()
                     $script:UI.TxtSearch.SelectAll()
+                    $evt.Handled = $true
+                }
+                elseif ($evt.Key -eq [System.Windows.Input.Key]::F1 -and $modifiers -eq [System.Windows.Input.ModifierKeys]::None) {
+                    Show-ScriptHubAbout
                     $evt.Handled = $true
                 }
                 elseif ($ctrl -and $evt.Key -eq [System.Windows.Input.Key]::D) {

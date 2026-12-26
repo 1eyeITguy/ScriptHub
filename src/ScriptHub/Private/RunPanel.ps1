@@ -795,7 +795,8 @@ function Add-ScriptHubInfoRow {
         [Parameter(Mandatory = $true)]$Grid,
         [Parameter(Mandatory = $true)][string]$Label,
         [AllowEmptyString()][string]$Value,
-        [switch]$Monospace
+        [switch]$Monospace,
+        [string]$Url   # makes the value a link (About dialog); opens in the browser without asking: our own links
     )
 
     $row = $Grid.RowDefinitions.Count
@@ -809,7 +810,20 @@ function Add-ScriptHubInfoRow {
     $null = $Grid.Children.Add($labelBlock)
 
     $valueBlock = New-Object System.Windows.Controls.TextBlock
-    $valueBlock.Text = $Value
+    if ($Url) {
+        $link = New-Object System.Windows.Documents.Hyperlink
+        $link.Inlines.Add($Value)
+        $link.Tag = $Url
+        $link.ToolTip = $Url
+        $link.Cursor = [System.Windows.Input.Cursors]::Hand
+        $link.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'Brush.Md.Link')
+        [System.Windows.Automation.AutomationProperties]::SetName($link, $Value)
+        $link.Add_Click({
+                try { Start-Process -FilePath ([string]$this.Tag) } catch { Write-Verbose "Could not open the link: $($_.Exception.Message)" }
+            })
+        $valueBlock.Inlines.Add($link)
+    }
+    else { $valueBlock.Text = $Value }
     $valueBlock.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $valueBlock.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 3, 0, 3
     if ($Monospace) {

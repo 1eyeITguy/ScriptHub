@@ -1,0 +1,54 @@
+<!--
+    About ScriptHub (toolbar info button / F1). Values are filled in by About.ps1 from Get-ScriptHubAboutInfo.
+    Theme + control dictionaries are merged at runtime, so only DynamicResource here.
+-->
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About ScriptHub"
+        Width="480" SizeToContent="Height"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Brush.Header}" BorderBrush="{DynamicResource Brush.Border}"
+                BorderThickness="0,1,0,0" Padding="20,12">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="BtnAboutCopy" DockPanel.Dock="Left" MinWidth="84" Height="30"
+                        ToolTip="Copy version and environment details (for bug reports)" AutomationProperties.Name="Copy details">
+                    <StackPanel Orientation="Horizontal" Margin="6,0">
+                        <TextBlock Text="&#xE8C8;" FontFamily="{DynamicResource Font.Icons}" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="Copy details" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BtnAboutClose" DockPanel.Dock="Right" Content="Close" MinWidth="84" Height="30"
+                        IsCancel="True" IsDefault="True" AutomationProperties.Name="Close"/>
+            </DockPanel>
+        </Border>
+
+        <StackPanel Margin="24,22,24,18">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE943;" FontFamily="{DynamicResource Font.Icons}" FontSize="30" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Brush.Accent}" Margin="0,0,14,0"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="ScriptHub" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextStrong}"/>
+                    <TextBlock x:Name="TxtAboutVersion" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,1,0,0"/>
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock x:Name="TxtAboutDescription" TextWrapping="Wrap" Margin="0,16,0,16"/>
+
+            <Grid x:Name="GridAboutInfo">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="96"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <TextBlock x:Name="TxtAboutCopyright" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12" Margin="0,16,0,0"
+                       TextWrapping="Wrap"/>
+        </StackPanel>
+    </DockPanel>
+</Window>

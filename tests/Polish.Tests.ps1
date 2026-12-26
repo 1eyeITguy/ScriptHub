@@ -248,3 +248,28 @@ Describe 'GitHub links' {
         }
     }
 }
+
+Describe 'About' {
+    It 'reports version, author and links from the manifest' {
+        $info = InModuleScope ScriptHub {
+            Get-ScriptHubAboutInfo -Environment ([pscustomobject]@{ PSEdition = 'Desktop'; PSVersion = [version]'5.1.26100.1'; PwshVersion = $null })
+        }
+        $manifest = Import-PowerShellDataFile -Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\ScriptHub\ScriptHub.psd1')
+        $info.Author | Should -Be 'Matthew Miles'
+        $info.Version | Should -Be $manifest.ModuleVersion
+        $info.VersionText | Should -BeLike ('Version {0}*' -f $manifest.ModuleVersion)
+        $info.ProjectUri | Should -Be 'https://github.com/1eyeITguy/ScriptHub'
+        $info.ReleaseUri | Should -Be ('https://github.com/1eyeITguy/ScriptHub/releases/tag/v{0}' -f $manifest.ModuleVersion)
+        $info.PowerShell | Should -Be 'Windows PowerShell 5.1.26100.1 (PowerShell 7 not installed)'
+    }
+
+    It 'builds the Copy details text' {
+        $text = InModuleScope ScriptHub {
+            $info = Get-ScriptHubAboutInfo -Environment ([pscustomobject]@{ PSEdition = 'Core'; PSVersion = [version]'7.6.1'; PwshVersion = [version]'7.6.1' })
+            ConvertTo-ScriptHubAboutText -Info $info -Source 'GitHub: Contoso/IT-Scripts'
+        }
+        $text | Should -Match '^ScriptHub Version '
+        $text | Should -Match 'PowerShell: PowerShell 7\.6\.1\r?\n'
+        $text | Should -Match 'Source: GitHub: Contoso/IT-Scripts'
+    }
+}
