@@ -437,6 +437,39 @@ function Remove-ScriptHubOldCacheEntry {
     }
 }
 
+function Remove-ScriptHubCachedCopy {
+    # "Clear downloaded copies": removes every cached ref of every repo except the one holding -Keep (the copy
+    # on screen). Returns @{ Count; Bytes }.
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([pscustomobject])]
+    param([string]$CacheRoot, [AllowEmptyString()][string]$Keep)
+
+    if (-not $CacheRoot) { $CacheRoot = Get-ScriptHubCacheRoot }
+    $result = [pscustomobject]@{ Count = 0; Bytes = [long]0 }
+    if (-not [System.IO.Directory]::Exists($CacheRoot)) { return $result }
+    $keepPath = ''
+    if ($Keep) { $keepPath = [System.IO.Path]::GetFullPath($Keep).TrimEnd('\') + '\' }
+    foreach ($repoDir in [System.IO.Directory]::GetDirectories($CacheRoot)) {
+        foreach ($copy in [System.IO.Directory]::GetDirectories($repoDir)) {
+            if ($keepPath -and $keepPath.StartsWith($copy.TrimEnd('\') + '\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+            $bytes = [long]0
+            try { foreach ($file in (New-Object System.IO.DirectoryInfo -ArgumentList $copy).GetFiles('*', [System.IO.SearchOption]::AllDirectories)) { $bytes += $file.Length } }
+            catch { Write-Verbose "Could not measure ${copy}: $($_.Exception.Message)" }
+            if (-not $PSCmdlet.ShouldProcess($copy, 'Remove cached copy')) { continue }
+            try {
+                [System.IO.Directory]::Delete($copy, $true)
+                $result.Count++
+                $result.Bytes += $bytes
+            }
+            catch { Write-Verbose "Could not remove ${copy} (a script may still be running from it): $($_.Exception.Message)" }
+        }
+        if (@([System.IO.Directory]::GetFileSystemEntries($repoDir)).Count -eq 0) {
+            try { [System.IO.Directory]::Delete($repoDir) } catch { Write-Verbose "Could not remove ${repoDir}: $($_.Exception.Message)" }
+        }
+    }
+    return $result
+}
+
 # ---------------------------------------------------------------- orchestration
 
 function Resolve-ScriptHubDefaultBranch {

@@ -16,12 +16,16 @@ function Show-ScriptHubFile {
     $ui.MdModeHost.Visibility = [System.Windows.Visibility]::Collapsed
     $ui.TxtFileNotice.Text = ''
     Clear-ScriptHubRunPanel
+    if ($ui.Editing) { Reset-ScriptHubEditMode }   # the caller already asked about unsaved edits
+    $ui.FindAnchor = 0
+    Sync-ScriptHubViewerButton
 
     Sync-ScriptHubFavoriteButton
     if ($null -eq $Node) {
         $ui.TxtFilePath.Text = 'No file selected'
         $ui.TxtFileSize.Text = ''
         Show-ScriptHubViewerMessage -Message 'Select a file in the tree to view it.'
+        Invoke-ScriptHubFind
         return
     }
     if ($Node.IsFolder) {
@@ -29,6 +33,17 @@ function Show-ScriptHubFile {
         $noun = if ($Node.FileCount -eq 1) { 'file' } else { 'files' }
         $ui.TxtFileSize.Text = '{0} {1}' -f $Node.FileCount, $noun
         Show-ScriptHubViewerMessage -Message 'Select a file in the tree to view it.'
+        Invoke-ScriptHubFind
+        # Description from scripthub.json "folders"
+        $manifest = $ui.Source.Manifest
+        if ($manifest -and $Node.RelativePath -and $manifest.Folders.ContainsKey($Node.RelativePath.ToLowerInvariant())) {
+            $description = $manifest.Folders[$Node.RelativePath.ToLowerInvariant()].Description
+            if ($description) {
+                $ui.TxtSynopsis.Text = $description
+                $ui.TxtSynopsis.ToolTip = $description
+                $ui.MetaRow.Visibility = [System.Windows.Visibility]::Visible
+            }
+        }
         return
     }
 
@@ -57,6 +72,7 @@ function Show-ScriptHubFile {
         IsLarge  = ($content.Size -gt $script:HighlightLimitBytes)
     }
     $ui.BtnCopy.IsEnabled = $true
+    Sync-ScriptHubViewerButton
     Sync-ScriptHubFavoriteButton
     try { Set-ScriptHubLastFile -Settings $ui.Settings -Source $ui.Source -RelativePath $Node.RelativePath } catch { Write-Verbose "Could not remember the file: $($_.Exception.Message)" }
 
@@ -84,6 +100,7 @@ function Show-ScriptHubFile {
                 if ($script:UI -and $script:UI.PendingViewId -eq $script:UI.ViewId) {
                     Show-ScriptHubCurrentContent
                     Sync-ScriptHubRunPanel   # metadata parse, badges, Run bar, parameter form
+                    Sync-ScriptHubFindForFile
                 }
             }
             catch { Show-ScriptHubUiError -ErrorRecord $_ }
@@ -171,6 +188,7 @@ function Switch-ScriptHubMarkdownMode {
     $ui.MarkdownMode = $Mode
     $ui.Settings.MarkdownMode = $Mode
     Show-ScriptHubCurrentContent
+    if (Test-ScriptHubFindOpen) { Invoke-ScriptHubFind }
 }
 
 function Get-ScriptHubCachedDocument {
@@ -221,7 +239,8 @@ function Copy-ScriptHubCurrentFile {
         if ($ui.MdPreview.IsKeyboardFocusWithin -and $ui.MdPreview.Selection -and -not $ui.MdPreview.Selection.IsEmpty) { return $false }
     }
 
-    Copy-ScriptHubText -Text $ui.Current.Text -Message ('Copied {0}' -f $ui.Current.Node.Name)
+    $edited = ($ui.Editing -and $ui.EditModified)
+    Copy-ScriptHubText -Text (Get-ScriptHubCurrentText) -Message ('Copied {0}{1}' -f $(if ($edited) { 'your edited ' } else { '' }), $ui.Current.Node.Name)
     return $true
 }
 

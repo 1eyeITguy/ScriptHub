@@ -122,12 +122,15 @@ function New-ScriptHubCodeFlowDocument {
     $doc.FontSize = $script:CodeFontSize
     $doc.PagePadding = New-Object System.Windows.Thickness -ArgumentList 0, 6, 0, $BottomPadding
     $doc.TextAlignment = [System.Windows.TextAlignment]::Left
+    # On the document, not just the first paragraph: lines added in edit mode (Enter, paste) create new
+    # paragraphs, and they must keep the same height and no margin or the gutter drifts.
+    $doc.LineHeight = $script:CodeLineHeight
+    $doc.LineStackingStrategy = [System.Windows.LineStackingStrategy]::BlockLineHeight
+    $paragraphStyle = New-Object System.Windows.Style -ArgumentList ([System.Windows.Documents.Paragraph])
+    $paragraphStyle.Setters.Add((New-Object System.Windows.Setter -ArgumentList ([System.Windows.Documents.Block]::MarginProperty), (New-Object System.Windows.Thickness -ArgumentList 0)))
+    $doc.Resources.Add([System.Windows.Documents.Paragraph], $paragraphStyle)
 
-    $paragraph = New-Object System.Windows.Documents.Paragraph
-    $paragraph.Margin = New-Object System.Windows.Thickness -ArgumentList 0
-    $paragraph.LineHeight = $script:CodeLineHeight
-    $paragraph.LineStackingStrategy = [System.Windows.LineStackingStrategy]::BlockLineHeight
-    $doc.Blocks.Add($paragraph)
+    $doc.Blocks.Add((New-Object System.Windows.Documents.Paragraph))
     return $doc
 }
 
@@ -140,7 +143,6 @@ function Build-ScriptHubCodeDocument {
         [Parameter(Mandatory = $true)][string]$Language
     )
 
-    $charWidth = Get-ScriptHubCodeCharWidth
     $spans = @(Get-ScriptHubSyntaxSpan -Text $Text -Language $Language)
 
     $doc = New-ScriptHubCodeFlowDocument
@@ -148,38 +150,50 @@ function Build-ScriptHubCodeDocument {
     $doc.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'Brush.EditorText')
     Add-ScriptHubHighlightedInline -Inlines $doc.Blocks.FirstBlock.Inlines -Text $Text -Spans $spans
 
-    # Line count and longest line (tabs count as 4 columns) for the gutter and the page width.
     $lines = [regex]::Split($Text, '\r\n|\n|\r')
+    $doc.PageWidth = Get-ScriptHubCodePageWidth -Lines $lines
+    $gutter = Build-ScriptHubGutter -LineCount $lines.Length
+
+    return [pscustomobject]@{
+        Document       = $doc
+        GutterDocument = $gutter.Document
+        GutterWidth    = $gutter.Width
+        LineCount      = $lines.Length
+    }
+}
+
+function Get-ScriptHubCodePageWidth {
+    # The code doesn't wrap, so the page is as wide as the longest line (tabs count as 4 columns).
+    [CmdletBinding()]
+    [OutputType([double])]
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Lines)
+
     $maxColumns = 0
-    foreach ($line in $lines) {
+    foreach ($line in $Lines) {
         $columns = $line.Length
         if ($line.IndexOf("`t") -ge 0) { $columns += 3 * ($line.Split("`t").Length - 1) }
         if ($columns -gt $maxColumns) { $maxColumns = $columns }
     }
     # Measured advance >= rendered advance in Display text mode, so this never clips the longest line.
-    $doc.PageWidth = [Math]::Max(200.0, [Math]::Ceiling($maxColumns * $charWidth + 6 + 8))
+    return [Math]::Max(200.0, [Math]::Ceiling($maxColumns * (Get-ScriptHubCodeCharWidth) + 6 + 8))
+}
 
-    # Gutter: right-aligned numbers; extra bottom padding so it can follow the code past its
-    # horizontal scroll bar.
+function Build-ScriptHubGutter {
+    # Line numbers, right-aligned. Extra bottom padding lets it follow the code past its horizontal scroll bar.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][int]$LineCount)
+
     $gutter = New-ScriptHubCodeFlowDocument -BottomPadding 40
     $gutter.TextAlignment = [System.Windows.TextAlignment]::Right
     $gutter.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'Brush.LineNumber')
-    $gutterInlines = $gutter.Blocks.FirstBlock.Inlines
     $numbers = New-Object System.Text.StringBuilder
-    for ($n = 1; $n -le $lines.Length; $n++) {
+    for ($n = 1; $n -le $LineCount; $n++) {
         if ($n -gt 1) { $null = $numbers.Append("`n") }
         $null = $numbers.Append($n)
     }
-    Add-ScriptHubHighlightedInline -Inlines $gutterInlines -Text $numbers.ToString() -Spans $null
-    $digits = ([string]$lines.Length).Length
-    $gutterWidth = [Math]::Ceiling([Math]::Max(2, $digits) * $charWidth + 28)
+    Add-ScriptHubHighlightedInline -Inlines $gutter.Blocks.FirstBlock.Inlines -Text $numbers.ToString() -Spans $null
+    $width = [Math]::Ceiling([Math]::Max(2, ([string]$LineCount).Length) * (Get-ScriptHubCodeCharWidth) + 28)
     $gutter.PagePadding = New-Object System.Windows.Thickness -ArgumentList 12, 6, 14, 40
-    $gutter.PageWidth = $gutterWidth
-
-    return [pscustomobject]@{
-        Document       = $doc
-        GutterDocument = $gutter
-        GutterWidth    = $gutterWidth
-        LineCount      = $lines.Length
-    }
+    $gutter.PageWidth = $width
+    return [pscustomobject]@{ Document = $gutter; Width = $width }
 }

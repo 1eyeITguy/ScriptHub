@@ -247,8 +247,9 @@ function Sync-ScriptHubPwshDisplay {
 
 function Sync-ScriptHubRunPanel {
     # Called (deferred) after a file is selected: header badges/synopsis, Run bar defaults, parameter form.
+    # -Metadata: the edited text's, when an edit changed the parameters.
     [CmdletBinding()]
-    param()
+    param([pscustomobject]$Metadata)
 
     $ui = $script:UI
     $current = $ui.Current
@@ -258,9 +259,12 @@ function Sync-ScriptHubRunPanel {
         return
     }
 
-    $meta = Get-ScriptHubCachedScriptInfo -Key $current.CacheKey -Text $current.Text -Path $current.Node.FullPath
+    if ($Metadata) { $meta = $Metadata }
+    else {
+        $meta = Get-ScriptHubCachedScriptInfo -Key $current.CacheKey -Text $current.Text -Path $current.Node.FullPath
+        Sync-ScriptHubTreeBadge -Node $current.Node -Metadata $meta
+    }
     $ui.CurrentMeta = $meta
-    Sync-ScriptHubTreeBadge -Node $current.Node -Metadata $meta
 
     # Integrity (scripthub.hashes.json) and repo policy (scripthub.json "integrity")
     $integrity = Get-ScriptHubIntegrity -HashInfo $ui.Source.Hashes -FullPath $current.Node.FullPath
@@ -547,10 +551,13 @@ function Sync-ScriptHubRunState {
             $entry.Control.ClearValue([System.Windows.Controls.Control]::BorderBrushProperty)
         }
     }
-    $ui.BtnRun.IsEnabled = ($check.IsValid -and -not $ui.RunBlock)
+    $edited = ($ui.Editing -and $ui.EditModified)
+    $block = $ui.RunBlock
+    if (-not $block -and $edited) { $block = Get-ScriptHubRunBlock -Source $ui.Source -Integrity $ui.CurrentIntegrity -Edited }
+    $ui.BtnRun.IsEnabled = ($check.IsValid -and -not $block)
 
-    if ($ui.RunBlock) {
-        Set-ScriptHubRunStatus -Message $ui.RunBlock -BrushKey 'Brush.Error'
+    if ($block) {
+        Set-ScriptHubRunStatus -Message $block -BrushKey 'Brush.Error'
     }
     elseif ($check.Errors.Count -gt 0) {
         $first = @($check.Errors.Keys)[0]
@@ -558,6 +565,9 @@ function Sync-ScriptHubRunState {
     }
     elseif ($check.Missing.Count -gt 0) {
         Set-ScriptHubRunStatus -Message ('Required: {0}' -f ($check.Missing -join ', ')) -BrushKey 'Brush.Warning'
+    }
+    elseif ($edited) {
+        Set-ScriptHubRunStatus -Message 'Run uses your edited copy.' -BrushKey 'Brush.Warning'
     }
     elseif ($ui.CurrentIntegrity -and $ui.CurrentIntegrity.Status -eq 'Mismatch') {
         Set-ScriptHubRunStatus -Message 'This file does not match scripthub.hashes.json. Running it needs an extra confirmation.' -BrushKey 'Brush.Error'
@@ -629,13 +639,16 @@ function Invoke-ScriptHubRunCommand {
     param()
 
     $ui = $script:UI
+    if ($ui.Editing -and $ui.EditTimer.IsEnabled) { Sync-ScriptHubEditState }   # typing just stopped: settle the form first
     if ($null -eq $ui.CurrentMeta -or $null -eq $ui.Current -or -not $ui.BtnRun.IsEnabled) { return }
     $current = $ui.Current
     $node = $current.Node
+    $edited = ($ui.Editing -and $ui.EditModified)
+    $editedText = $(if ($edited) { Get-ScriptHubCurrentText } else { $null })
 
     # Run what the user saw: refuse if the file changed on disk after it was displayed.
     $stamp = [System.IO.File]::GetLastWriteTimeUtc($node.FullPath).Ticks
-    if (('{0}|{1}' -f $node.FullPath, $stamp) -ne $current.CacheKey) {
+    if (-not $edited -and ('{0}|{1}' -f $node.FullPath, $stamp) -ne $current.CacheKey) {
         $null = [System.Windows.MessageBox]::Show($ui.Window,
             "This file changed on disk after you opened it.`n`nSelect it again to see the current version before running it.",
             'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
@@ -649,12 +662,14 @@ function Invoke-ScriptHubRunCommand {
     $shell = $(if ($ui.RbShellPwsh.IsChecked -eq $true -and $ui.RunDefaults.PwshAvailable) { 'pwsh' } else { 'powershell' })
     $elevate = ($ui.ChkElevated.IsChecked -eq $true)
     $shellLabel = Get-ScriptHubShellLabel -Shell $shell
-    $sha256 = Get-ScriptHubFileHash -Path $node.FullPath
+    $sha256 = $(if ($edited) { Get-ScriptHubTextHash -Text $editedText } else { Get-ScriptHubFileHash -Path $node.FullPath })
     $source = $ui.Source
 
     # Policy and integrity are checked again here: the file could have changed since it was displayed.
-    $integrity = Get-ScriptHubIntegrity -HashInfo $source.Hashes -FullPath $node.FullPath
-    $block = Get-ScriptHubRunBlock -Source $source -Integrity $integrity
+    # An edited copy has no published hash to check against.
+    if ($edited) { $integrity = [pscustomobject]@{ Status = 'Edited' } }
+    else { $integrity = Get-ScriptHubIntegrity -HashInfo $source.Hashes -FullPath $node.FullPath }
+    $block = Get-ScriptHubRunBlock -Source $source -Integrity $integrity -Edited:$edited
     if (-not $block -and $ui.RunDefaults.ShellBlock) { $block = $ui.RunDefaults.ShellBlock }
     if (-not $block -and $ui.RunDefaults.NeedsPwsh -and $shell -ne 'pwsh') { $block = 'This script requires PowerShell 7.' }
     if ($block) {
@@ -664,7 +679,7 @@ function Invoke-ScriptHubRunCommand {
     $mismatch = ($integrity.Status -eq 'Mismatch')
     $confirm = (-not $ui.SkipRunConfirm)
     if ($source.Manifest -and $source.Manifest.ConfirmBeforeRun -eq $false) { $confirm = $false }
-    if ($mismatch) { $confirm = $true }   # never skipped
+    if ($mismatch -or $edited) { $confirm = $true }   # never skipped
 
     $sourceText = 'Local folder ' + $source.Label
     if ($source.Kind -eq 'GitHub') { $sourceText = 'GitHub {0} @ {1}' -f $source.Label, (Get-ScriptHubSourceRefText -Source $source) }
@@ -680,18 +695,18 @@ function Invoke-ScriptHubRunCommand {
             Shell      = $shellLabel
             Elevated   = ($elevate -or $ui.Environment.IsElevated)
             IsSystem   = $ui.Environment.IsSystem
-            Edited     = $false
+            Edited     = $edited
             Sha256     = $sha256
             Parameters = $check.Display
             Prompted   = $check.Prompted
         }
         $answer = Show-ScriptHubRunConfirmation -Info $info
         if (-not $answer.Run) { return }
-        if ($answer.DontAsk -and -not $mismatch) { $ui.SkipRunConfirm = $true }
+        if ($answer.DontAsk -and -not $mismatch -and -not $edited) { $ui.SkipRunConfirm = $true }
     }
 
     $plan = Build-ScriptHubRunPlan -ScriptPath $node.FullPath -RelativePath $node.RelativePath -RepoRoot $source.RepoRoot `
-        -Shell $shell -Elevate $elevate -Parameters $check.Parameters -Environment $ui.Environment
+        -Shell $shell -Elevate $elevate -Parameters $check.Parameters -Environment $ui.Environment -ScriptText $editedText
     $outcome = Invoke-ScriptHubRun -Plan $plan
     if ($outcome.Cancelled) {
         Show-ScriptHubToast -Message 'Run cancelled'
@@ -712,7 +727,7 @@ function Invoke-ScriptHubRunCommand {
             $historyRef = $source.Ref
         }
         $entry = New-ScriptHubRunHistoryEntry -Source $historySource -RelativePath $node.RelativePath -Ref $historyRef -Sha256 $sha256 `
-            -Edited $false -ParameterNames @($check.Parameters.Keys) -Elevated $plan.Elevated -Shell $shell -User $ui.Environment.UserName `
+            -Edited $edited -ParameterNames @($check.Parameters.Keys) -Elevated $plan.Elevated -Shell $shell -User $ui.Environment.UserName `
             -Commit $source.Sha -Integrity $integrity.Status -Override $mismatch -FromCache ([bool]$source.FromCache)
         $null = Write-ScriptHubRunHistory -Entry $entry
         try { Sync-ScriptHubRecent; Sync-ScriptHubTreeDisplay } catch { Write-Verbose "Could not refresh Recent: $($_.Exception.Message)" }
@@ -720,7 +735,8 @@ function Invoke-ScriptHubRunCommand {
     catch { Write-Warning "ScriptHub could not write the run history: $($_.Exception.Message)" }
 
     $how = $(if ($plan.Elevated) { ' (elevated)' } else { '' })
-    Show-ScriptHubToast -Message ('Started {0} in {1}{2}' -f $node.Name, $shellLabel, $how)
+    $what = $(if ($edited) { 'your edited ' + $node.Name } else { $node.Name })
+    Show-ScriptHubToast -Message ('Started {0} in {1}{2}' -f $what, $shellLabel, $how)
 }
 
 function Show-ScriptHubRunConfirmation {
@@ -748,8 +764,8 @@ function Show-ScriptHubRunConfirmation {
     Add-ScriptHubInfoRow -Grid $grid -Label 'Edited' -Value $(if ($Info.Edited) { 'Yes' } else { 'No' })
     Add-ScriptHubInfoRow -Grid $grid -Label 'SHA256' -Value $Info.Sha256 -Monospace
     $mismatch = $false
-    if ($Info.Integrity -and $Info.Integrity.Status -ne 'NoHashFile') {
-        $integrityText = @{ Verified = 'Verified (matches scripthub.hashes.json)'; Mismatch = 'MISMATCH (does not match scripthub.hashes.json)'; NotListed = 'Not listed in scripthub.hashes.json' }[[string]$Info.Integrity.Status]
+    if ($Info.Integrity -and $Info.Integrity.Status -ne 'NoHashFile' -and ($Info.Integrity.Status -ne 'Edited' -or ($ui.Source.Hashes -and $ui.Source.Hashes.Found))) {
+        $integrityText = @{ Verified = 'Verified (matches scripthub.hashes.json)'; Mismatch = 'MISMATCH (does not match scripthub.hashes.json)'; NotListed = 'Not listed in scripthub.hashes.json'; Edited = 'Not checked (edited copy)' }[[string]$Info.Integrity.Status]
         Add-ScriptHubInfoRow -Grid $grid -Label 'Integrity' -Value $integrityText
         $mismatch = ($Info.Integrity.Status -eq 'Mismatch')
     }
@@ -761,6 +777,7 @@ function Show-ScriptHubRunConfirmation {
 
     $warning = 'Only run scripts you have read and trust.'
     if ($Info.Elevated) { $warning = 'The script runs with administrator rights. ' + $warning }
+    if ($Info.Edited) { $warning = 'This runs your edited copy, not the file in the repo. ' + $warning }
     if ($mismatch) {
         $warning = 'This file is not the one the repo owner published: its SHA256 does not match scripthub.hashes.json. It may have been changed, or the hash file is out of date. Run it only if you know why. ' + $warning
         $dialog.FindName('TxtConfirmRun').Text = 'Run anyway'

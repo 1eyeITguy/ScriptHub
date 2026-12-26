@@ -417,6 +417,27 @@ Describe 'Build-ScriptHubRunPlan' {
         { Get-Plan -Environment (New-FakeEnvironment -PwshPath '') } | Should -Throw '*pwsh*'
     }
 
+    It 'runs an edited copy from the run folder, starting in the script''s own folder' {
+        $text = "'edited'`r`n# caf" + [char]0xE9 + "`r`n"
+        $plan = InModuleScope ScriptHub -Parameters @{ Target = $script:Target; Root = $script:RunRoot; Environment = (New-FakeEnvironment); Text = $text } {
+            param($Target, $Root, $Environment, $Text)
+            Build-ScriptHubRunPlan -ScriptPath $Target -RelativePath 'target.ps1' -RepoRoot (Split-Path $Target) -Shell 'pwsh' -Elevate $false `
+                -Environment $Environment -RunRoot $Root -ScriptText $Text
+        }
+        $plan.ScriptPath | Should -Be (Join-Path $plan.RunDirectory 'target.ps1')
+        $data = [System.Management.Automation.PSSerializer]::Deserialize([System.IO.File]::ReadAllText($plan.DataPath))
+        $data.ScriptPath | Should -Be $plan.ScriptPath
+        $data.WorkingDirectory | Should -Be (Split-Path $script:Target)
+        [System.IO.File]::ReadAllText($plan.ScriptPath) | Should -BeExactly $text
+        [System.IO.File]::ReadAllText($script:Target).Trim() | Should -BeExactly "'x'"   # the original is untouched
+        $hash = InModuleScope ScriptHub -Parameters @{ Text = $text } { param($Text) Get-ScriptHubTextHash -Text $Text }
+        $hash | Should -Be (Get-FileHash -LiteralPath $plan.ScriptPath -Algorithm SHA256).Hash
+    }
+
+    It 'runs the file itself without -ScriptText' {
+        (Get-Plan).ScriptPath | Should -Be $script:Target
+    }
+
     It 'cleans up old run folders only (GUID names, older than a day)' {
         $old = Join-Path $script:RunRoot ([guid]::NewGuid().ToString())
         $keep = Join-Path $script:RunRoot 'not-a-guid'

@@ -283,6 +283,23 @@ Describe 'Download, cache and offline fallback' {
         }
         finally { Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue }
     }
+
+    It '"Clear downloaded copies" keeps the copy on screen and removes the rest' {
+        $cache = Join-Path $TestDrive ('cache-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        $current = Join-Path $cache 'contoso-a-111111\main-aaaaaa\a-main'
+        foreach ($folder in @($current, (Join-Path $cache 'contoso-a-111111\v1-bbbbbb\a-v1'), (Join-Path $cache 'contoso-b-222222\main-cccccc\b-main'))) {
+            Write-TestFile -Path (Join-Path $folder 'x.ps1') -Text '12345'
+        }
+        $removed = InModuleScope ScriptHub -Parameters @{ C = $cache; K = (Join-Path $current 'scripts') } { param($C, $K) Remove-ScriptHubCachedCopy -CacheRoot $C -Keep $K }
+        $removed.Count | Should -Be 2
+        $removed.Bytes | Should -Be 10
+        Test-Path -LiteralPath (Join-Path $current 'x.ps1') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $cache 'contoso-a-111111\v1-bbbbbb') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $cache 'contoso-b-222222') | Should -BeFalse
+
+        (InModuleScope ScriptHub -Parameters @{ C = $cache } { param($C) Remove-ScriptHubCachedCopy -CacheRoot $C -Keep '' }).Count | Should -Be 1
+        @(Get-ChildItem -LiteralPath $cache).Count | Should -Be 0
+    }
 }
 
 Describe 'Network shares' {
@@ -346,6 +363,50 @@ Describe 'scripthub.json' {
         $m.Elevate | Should -BeNullOrEmpty
         $m.Include | Should -Be @('*.ps1')
         @($m.Warnings).Count | Should -Be 4
+    }
+
+    It 'reads folder icons and descriptions, keyed by lower-case tree path' {
+        $root = Join-Path $TestDrive 'm5'
+        Write-TestFile -Path (Join-Path $root 'scripthub.json') -Text @'
+{
+  "folders": {
+    "Install": { "icon": "E896", "description": "Installs apps" },
+    "Network\\Cleanup": { "icon": "\uE74D" },
+    "Tools/": { "description": "  Odds and ends " },
+    "../up": { "icon": "E896" },
+    "Bad": { "icon": "not an icon" },
+    "Text": "no object"
+  }
+}
+'@
+        $m = InModuleScope ScriptHub -Parameters @{ R = $root } { param($R) Read-ScriptHubManifest -Root $R }
+        $m.Folders['install'].Icon | Should -Be ([string][char]0xE896)
+        $m.Folders['install'].Description | Should -Be 'Installs apps'
+        $m.Folders['network/cleanup'].Icon | Should -Be ([string][char]0xE74D)
+        $m.Folders['tools'].Icon | Should -Be ''
+        $m.Folders['tools'].Description | Should -Be 'Odds and ends'
+        $m.Folders['bad'].Icon | Should -Be ''
+        $m.Folders.ContainsKey('../up') | Should -BeFalse
+        $m.Folders.ContainsKey('text') | Should -BeFalse
+        @($m.Warnings).Count | Should -Be 3
+    }
+
+    It 'accepts icon characters and the usual ways of writing their code' {
+        $results = InModuleScope ScriptHub {
+            foreach ($value in @('E896', 'U+E896', '0xe896', '&#xE896;', '\uE896', ([string][char]0xE896), ' E896 ')) { ConvertTo-ScriptHubGlyph -Value $value }
+        }
+        @($results | Select-Object -Unique) | Should -Be @([string][char]0xE896)
+        InModuleScope ScriptHub { ConvertTo-ScriptHubGlyph -Value '1F4C1' } | Should -Be ([char]::ConvertFromUtf32(0x1F4C1))
+        InModuleScope ScriptHub { @('', 'folder', 'D800', 'E8') | ForEach-Object { ConvertTo-ScriptHubGlyph -Value $_ } } | Should -Be @('', '', '', '')
+    }
+
+    It 'blocks edited copies only when the repo requires hashes' {
+        $source = [pscustomobject]@{ Manifest = [pscustomobject]@{ RequirePinnedRef = $false; RequireHashes = $true }; IsPinned = $true; Ref = 'v1' }
+        $verified = [pscustomobject]@{ Status = 'Verified' }
+        InModuleScope ScriptHub -Parameters @{ S = $source; I = $verified } { param($S, $I) Get-ScriptHubRunBlock -Source $S -Integrity $I } | Should -Be ''
+        InModuleScope ScriptHub -Parameters @{ S = $source; I = $verified } { param($S, $I) Get-ScriptHubRunBlock -Source $S -Integrity $I -Edited } | Should -Match 'edited copy'
+        $source.Manifest.RequireHashes = $false
+        InModuleScope ScriptHub -Parameters @{ S = $source; I = $verified } { param($S, $I) Get-ScriptHubRunBlock -Source $S -Integrity $I -Edited } | Should -Be ''
     }
 
     It 'survives broken JSON' {

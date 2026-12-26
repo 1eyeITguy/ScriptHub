@@ -16,6 +16,10 @@ Both files are optional. Put them at the root of your scripts repo.
   "integrity": {
     "requirePinnedRef": false,
     "requireHashes": false
+  },
+  "folders": {
+    "Install": { "icon": "E896", "description": "Installs common apps" },
+    "Network/Cleanup": { "icon": "E74D", "description": "Resets network settings" }
   }
 }
 ```
@@ -30,10 +34,10 @@ Both files are optional. Put them at the root of your scripts repo.
 | `elevate` | bool | `true` | Preselected "Run elevated" for scripts that don't say (`#Requires -RunAsAdministrator` and `# scripthub: elevate=` win) |
 | `confirmBeforeRun` | bool | `true` | `false` skips the run confirmation. It still appears for a hash mismatch |
 | `integrity.requirePinnedRef` | bool | `false` | Run only when ScriptHub was started with `-Ref` set to a tag or full commit SHA. On a branch the tree is browsable but Run is disabled |
-| `integrity.requireHashes` | bool | `false` | Run only files listed in `scripthub.hashes.json` |
+| `integrity.requireHashes` | bool | `false` | Run only files listed in `scripthub.hashes.json`. Edited copies can't be run |
+| `folders` | object | none | Icon and description per folder. Keys are folder paths relative to the tree root (`/` or `\`, any case). `icon` is a [Segoe Fluent / MDL2 icon](https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font) code (`E896`, `U+E896`, `\uE896`) or the character itself. The description shows when you hover the folder or select it |
 
-Invalid values are ignored and listed in a banner; a broken file is ignored as a whole. Unknown keys are ignored
-(the spec's `folders` key is reserved for a later release).
+Invalid values are ignored and listed in a banner; a broken file is ignored as a whole. Unknown keys are ignored.
 
 ## Integrity
 

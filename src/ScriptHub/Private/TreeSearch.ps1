@@ -5,7 +5,8 @@
 # Display node shape (every node has every property: the module runs under Set-StrictMode 2):
 #   Kind ('file' / 'folder' / 'favorites' / 'recent'), Name, RelativePath, FullPath, IsFolder, Extension, Size,
 #   FileCount, Children (object[]), TreeBadges (shared with the data node, or $null), IsExpanded,
-#   Detail (muted text after the name), IsFavorite, Key (expansion state key), Node (the data node or $null)
+#   Detail (muted text after the name), IsFavorite, Key (expansion state key), Node (the data node or $null),
+#   Icon / HasIcon (folder icon from scripthub.json), Tip (tooltip: path, plus the folder description)
 
 function ConvertTo-ScriptHubSearchQuery {
     # 'wifi tag:admin' -> @{ Terms = @('wifi'); Tags = @('admin'); Text = 'wifi tag:admin'; IsEmpty = $false }
@@ -95,7 +96,8 @@ function New-ScriptHubDisplayNode {
         [object[]]$Children = @(),
         [bool]$IsExpanded = $false,
         [string]$Detail = '',
-        [bool]$IsFavorite = $false
+        [bool]$IsFavorite = $false,
+        [AllowNull()]$FolderInfo
     )
 
     $badges = $null
@@ -113,6 +115,12 @@ function New-ScriptHubDisplayNode {
         if (-not $Name) { $Name = [string]$Node.Name }
         if ($Kind -eq 'folder' -or $Kind -eq 'file') { $fileCount = [int]$Node.FileCount }
     }
+    $icon = ''
+    $tip = $relative
+    if ($FolderInfo) {
+        $icon = [string]$FolderInfo.Icon
+        if ($FolderInfo.Description) { $tip = $(if ($relative) { "{0}`n{1}" -f $relative, $FolderInfo.Description } else { $FolderInfo.Description }) }
+    }
     return [pscustomobject]@{
         Kind         = $Kind
         Name         = $Name
@@ -129,6 +137,9 @@ function New-ScriptHubDisplayNode {
         IsFavorite   = $IsFavorite
         Key          = $(if ($Kind -eq 'favorites' -or $Kind -eq 'recent') { $Kind + ':' } else { 'tree:' + $relative })
         Node         = $Node
+        Icon         = $icon
+        HasIcon      = [bool]$icon
+        Tip          = $(if ($tip) { $tip } else { $null })
     }
 }
 
@@ -144,7 +155,8 @@ function Get-ScriptHubTreeDisplay {
         [hashtable]$ContentMatches,
         [hashtable]$Expanded = @{},
         [string[]]$Favorites = @(),
-        [string[]]$Recent = @()
+        [string[]]$Recent = @(),
+        [hashtable]$Folders = @{}   # scripthub.json "folders" (Manifest.Folders)
     )
 
     $searching = ($null -ne $ContentMatches) -or ($Query -and -not $Query.IsEmpty)
@@ -177,7 +189,7 @@ function Get-ScriptHubTreeDisplay {
         }
     }
 
-    foreach ($child in @(ConvertTo-ScriptHubDisplayChildren -Folder $Tree -Query $Query -ContentMatches $ContentMatches -Expanded $Expanded -FavoriteSet $favoriteSet -Searching $searching -State $state)) {
+    foreach ($child in @(ConvertTo-ScriptHubDisplayChildren -Folder $Tree -Query $Query -ContentMatches $ContentMatches -Expanded $Expanded -FavoriteSet $favoriteSet -Searching $searching -State $state -Folders $Folders)) {
         $items.Add($child)
     }
     return [pscustomobject]@{
@@ -198,19 +210,20 @@ function ConvertTo-ScriptHubDisplayChildren {
         [hashtable]$Expanded,
         $FavoriteSet,
         [bool]$Searching,
-        [hashtable]$State
+        [hashtable]$State,
+        [hashtable]$Folders = @{}
     )
 
     foreach ($child in @($Folder.Children)) {
         if ($child.IsFolder) {
-            $kids = @(ConvertTo-ScriptHubDisplayChildren -Folder $child -Query $Query -ContentMatches $ContentMatches -Expanded $Expanded -FavoriteSet $FavoriteSet -Searching $Searching -State $State)
+            $kids = @(ConvertTo-ScriptHubDisplayChildren -Folder $child -Query $Query -ContentMatches $ContentMatches -Expanded $Expanded -FavoriteSet $FavoriteSet -Searching $Searching -State $State -Folders $Folders)
             if ($Searching -and $kids.Count -eq 0) { continue }
             $open = $Searching   # matching folders auto-expand
             if (-not $Searching) {
                 $key = 'tree:' + $child.RelativePath
                 $open = ($Expanded.ContainsKey($key) -and [bool]$Expanded[$key])
             }
-            $display = New-ScriptHubDisplayNode -Kind 'folder' -Node $child -Children $kids -IsExpanded $open
+            $display = New-ScriptHubDisplayNode -Kind 'folder' -Node $child -Children $kids -IsExpanded $open -FolderInfo $Folders[$child.RelativePath.ToLowerInvariant()]
             if ($Searching) {
                 # Matching files at any depth below this folder.
                 $matched = 0

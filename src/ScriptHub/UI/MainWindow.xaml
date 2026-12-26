@@ -24,6 +24,10 @@
         <Border Grid.Row="0" Background="{DynamicResource Brush.Toolbar}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
             <DockPanel Margin="12,0,8,0" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnMore" Style="{DynamicResource ToolbarButton}" Height="28" Margin="0,0,2,0"
+                            ToolTip="More" AutomationProperties.Name="More options">
+                        <TextBlock Text="&#xE712;" FontFamily="{DynamicResource Font.Icons}" FontSize="14"/>
+                    </Button>
                     <Button x:Name="BtnAbout" Style="{DynamicResource ToolbarButton}" Height="28" Margin="0,0,2,0"
                             ToolTip="About ScriptHub (F1)" AutomationProperties.Name="About ScriptHub">
                         <TextBlock Text="&#xE946;" FontFamily="{DynamicResource Font.Icons}" FontSize="14"/>
@@ -128,7 +132,7 @@
                         <TreeView x:Name="TreeFiles" AutomationProperties.Name="Scripts">
                             <TreeView.ItemTemplate>
                                 <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal" ToolTip="{Binding RelativePath}">
+                                    <StackPanel Orientation="Horizontal" ToolTip="{Binding Tip}">
                                         <TextBlock x:Name="Glyph" Text="&#xE8A5;" FontFamily="{DynamicResource Font.Icons}" FontSize="13"
                                                    Width="18" Margin="0,0,4,0" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource Brush.Icon.Other}"/>
@@ -211,6 +215,9 @@
                                             <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}"/>
                                             <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold"/>
                                         </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                                            <Setter TargetName="Glyph" Property="Text" Value="{Binding Icon}"/>
+                                        </DataTrigger>
                                         <DataTrigger Binding="{Binding IsFavorite}" Value="True">
                                             <Setter TargetName="Star" Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
@@ -245,6 +252,25 @@
                                                  AutomationProperties.Name="Show Markdown preview"/>
                                 </StackPanel>
                             </Border>
+                            <Button x:Name="BtnFind" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False" Margin="0,0,2,0"
+                                    ToolTip="Find in file (Ctrl+F)" AutomationProperties.Name="Find in file">
+                                <TextBlock Text="&#xE721;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" VerticalAlignment="Center"/>
+                            </Button>
+                            <Button x:Name="BtnEdit" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False" Margin="0,0,2,0"
+                                    AutomationProperties.Name="Edit">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="TxtEditGlyph" Text="&#xE70F;" FontFamily="{DynamicResource Font.Icons}" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtEditLabel" Text="Edit" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnVSCode" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False" Margin="0,0,2,0"
+                                    Visibility="Collapsed" ToolTip="Open in VS Code" AutomationProperties.Name="Open in VS Code">
+                                <TextBlock Text="&#xE7AC;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" VerticalAlignment="Center"/>
+                            </Button>
+                            <Button x:Name="BtnGitHub" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False" Margin="0,0,2,0"
+                                    Visibility="Collapsed" ToolTip="Open on GitHub" AutomationProperties.Name="Open on GitHub">
+                                <TextBlock Text="&#xE774;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" VerticalAlignment="Center"/>
+                            </Button>
                             <Button x:Name="BtnFavorite" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False" Margin="0,0,2,0"
                                     ToolTip="Add to Favorites (Ctrl+D)" AutomationProperties.Name="Toggle favorite">
                                 <TextBlock x:Name="TxtFavoriteGlyph" Text="&#xE734;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" VerticalAlignment="Center"/>
@@ -273,6 +299,55 @@
                                            Foreground="{DynamicResource Brush.TextMuted}"/>
                             </DockPanel>
                         </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Edit mode notice -->
+                <Border x:Name="EditBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Brush.Badge}"
+                        BorderBrush="{DynamicResource Brush.Editing}" BorderThickness="3,0,0,0" Padding="13,6,10,6">
+                    <DockPanel LastChildFill="True">
+                        <TextBlock x:Name="TxtEditState" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource Brush.Editing}"/>
+                        <TextBlock Text="&#xE70F;" FontFamily="{DynamicResource Font.Icons}" FontSize="13" Margin="0,0,10,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.Editing}"/>
+                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Text="Editing - changes are not saved to the repo. Run uses this edited copy. Revert (Ctrl+E) restores the original."/>
+                    </DockPanel>
+                </Border>
+
+                <!-- Find in file -->
+                <Border x:Name="FindBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Brush.Header}"
+                        BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="12,5,8,5">
+                    <DockPanel LastChildFill="False">
+                        <TextBox x:Name="TxtFind" DockPanel.Dock="Left" Width="260" Style="{DynamicResource FormTextBox}" Padding="4,3"
+                                 Tag="Find" AutomationProperties.Name="Find in file"
+                                 ToolTip="Enter: next match. Shift+Enter: previous. Esc: close."/>
+                        <ToggleButton x:Name="TglFindCase" DockPanel.Dock="Left" Style="{DynamicResource IconToggle}" Margin="4,0,0,0" Height="26"
+                                      ToolTip="Match case" AutomationProperties.Name="Match case">
+                            <TextBlock Text="Aa" FontSize="12"/>
+                        </ToggleButton>
+                        <ToggleButton x:Name="TglFindWord" DockPanel.Dock="Left" Style="{DynamicResource IconToggle}" Margin="2,0,0,0" Height="26"
+                                      ToolTip="Whole word" AutomationProperties.Name="Whole word">
+                            <TextBlock Text="ab" FontSize="12" TextDecorations="Underline"/>
+                        </ToggleButton>
+                        <ToggleButton x:Name="TglFindRegex" DockPanel.Dock="Left" Style="{DynamicResource IconToggle}" Margin="2,0,0,0" Height="26"
+                                      ToolTip="Regular expression" AutomationProperties.Name="Regular expression">
+                            <TextBlock Text=".*" FontSize="12" FontFamily="{DynamicResource Font.Code}"/>
+                        </ToggleButton>
+                        <TextBlock x:Name="TxtFindCount" DockPanel.Dock="Left" Margin="10,0,8,0" MinWidth="64" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Brush.TextMuted}"/>
+                        <Button x:Name="BtnFindPrev" DockPanel.Dock="Left" Style="{DynamicResource ToolbarButton}" Height="26"
+                                ToolTip="Previous match (Shift+Enter, Shift+F3)" AutomationProperties.Name="Previous match">
+                            <TextBlock Text="&#xE70E;" FontFamily="{DynamicResource Font.Icons}" FontSize="11"/>
+                        </Button>
+                        <Button x:Name="BtnFindNext" DockPanel.Dock="Left" Style="{DynamicResource ToolbarButton}" Height="26"
+                                ToolTip="Next match (Enter, F3)" AutomationProperties.Name="Next match">
+                            <TextBlock Text="&#xE70D;" FontFamily="{DynamicResource Font.Icons}" FontSize="11"/>
+                        </Button>
+                        <Button x:Name="BtnFindClose" DockPanel.Dock="Right" Style="{DynamicResource ToolbarButton}" Height="26"
+                                ToolTip="Close (Esc)" AutomationProperties.Name="Close find">
+                            <TextBlock Text="&#xE711;" FontFamily="{DynamicResource Font.Icons}" FontSize="11"/>
+                        </Button>
                     </DockPanel>
                 </Border>
 
@@ -349,10 +424,12 @@
                                      AutomationProperties.Name="Line numbers"/>
                         <RichTextBox x:Name="RtbCode" Grid.Column="1" Style="{DynamicResource CodeRichTextBox}"
                                      AutomationProperties.Name="Code"/>
+                        <!-- Find matches are drawn over the text, so the document itself is never changed -->
+                        <Canvas x:Name="FindLayer" Grid.Column="1" IsHitTestVisible="False"/>
                     </Grid>
                     <!-- Plain text for files above the highlighting limit -->
                     <TextBox x:Name="TxtCode" Style="{DynamicResource CodeTextBox}" AutomationProperties.Name="File content"
-                             Visibility="Collapsed"/>
+                             IsInactiveSelectionHighlightEnabled="True" Visibility="Collapsed"/>
                     <!-- Markdown preview -->
                     <FlowDocumentScrollViewer x:Name="MdPreview" Style="{DynamicResource PreviewViewer}" Visibility="Collapsed"
                                               AutomationProperties.Name="Markdown preview"/>

@@ -86,7 +86,7 @@
     <SolidColorBrush x:Key="Brush.Icon.Shell" Color="#3D8B00"/>
     <SolidColorBrush x:Key="Brush.Icon.Other" Color="#6E6E6E"/>
 
-    <!-- Run bar, parameter form, badges (phase 3) -->
+    <!-- Run bar, parameter form, badges -->
     <SolidColorBrush x:Key="Brush.RunBar" Color="#F3F3F3"/>
     <SolidColorBrush x:Key="Brush.Popup" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Brush.PopupBorder" Color="#C8C8C8"/>
@@ -104,4 +104,10 @@
 
     <!-- Favorites -->
     <SolidColorBrush x:Key="Brush.Favorite" Color="#B8860B"/>
+
+    <!-- Edit mode; Find in file matches are drawn translucent over the text (Light+ colors) -->
+    <SolidColorBrush x:Key="Brush.Editing" Color="#9A6700"/>
+    <SolidColorBrush x:Key="Brush.FindMatch" Color="#55EA5C00"/>
+    <SolidColorBrush x:Key="Brush.FindCurrent" Color="#88A8AC94"/>
+    <SolidColorBrush x:Key="Brush.FindCurrentBorder" Color="#6F7354"/>
 </ResourceDictionary>

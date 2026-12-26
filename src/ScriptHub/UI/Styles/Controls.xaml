@@ -277,7 +277,7 @@
         </Setter>
     </Style>
 
-    <!-- Read-only code viewer (phase 1 placeholder for the highlighted RichTextBox) -->
+    <!-- Plain-text code view for files too large to highlight -->
     <Style x:Key="CodeTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Background" Value="{DynamicResource Brush.Editor}"/>
         <Setter Property="Foreground" Value="{DynamicResource Brush.EditorText}"/>

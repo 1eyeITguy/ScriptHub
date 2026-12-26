@@ -81,6 +81,16 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
 - Markdown: **Source | Preview** toggle. Preview renders headings, lists (nested, numbered, tasks), tables, quotes,
   code blocks (highlighted, with their own Copy button), links and relative images
 - Copy the whole file with the **Copy** button, or `Ctrl+C` when nothing is selected
+- **Find in file** (`Ctrl+F`): highlights every match, `Enter` / `F3` and `Shift+Enter` / `Shift+F3` step through
+  them, with options for match case, whole word and regular expressions. Opening a file from a content search
+  fills in the search term
+- **Edit** (`Ctrl+E`) a copy of the file before running it, e.g. to change a value at the top of a script. Edits
+  are never saved to the repo or the download cache; **Revert** (`Ctrl+E` again) shows the original. Run, Copy and
+  VS Code use the edited text, the run confirmation says it is an edited copy, and ScriptHub asks before
+  discarding edits. The edited copy runs from a temporary folder but starts in the script's own folder, so
+  relative paths work; `$PSScriptRoot` points to the temporary folder
+- **Open in VS Code** (shown when VS Code is installed): local files open in place; GitHub files and edited copies
+  open as a temporary copy. **Open on GitHub** for GitHub sources
 - VS Code Dark+ / Light+ themes, toggled live from the toolbar
 - Remembers theme, Markdown mode, Run shell, window size/position and tree width (`%LOCALAPPDATA%\ScriptHub\settings.json`)
 - Runs `.ps1` scripts in a new PowerShell window (see below), with badges and a parameter form
@@ -91,6 +101,9 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
   folders at the top of the tree. Both are kept per repo, so they work across branches and `-Repo repo/folder`
   views. Right-click a recent script to remove it, or the Recent folder to clear it (the run log is kept)
 - Right-click a file for Copy path, Copy raw URL / Open on GitHub (GitHub sources) and Open containing folder
+- The **...** menu in the toolbar: **Clear downloaded copies** (keeps the one on screen) and **Open ScriptHub data
+  folder**
+- Dark title bar in the dark theme (Windows 10 1809 and later) and a ScriptHub icon in the taskbar
 - Reopens the file you had selected last time
 - The version shows next to the name in the toolbar; the **About** button (or `F1`) has the author, links to the
   project, release notes and issues, and **Copy details** (version, PowerShell, Windows, source) for bug reports
@@ -214,6 +227,8 @@ it), so it doesn't mark a script as 5.1-only.
 | `Ctrl+Enter` | Run the selected script (with confirmation) |
 | `Ctrl+Shift+F` | Search the tree (`Esc` clears; `Down` / `Enter` moves to the first result) |
 | `Ctrl+D` | Add or remove the current file from Favorites |
+| `Ctrl+F` | Find in the file (`Enter` / `F3` next, `Shift+Enter` / `Shift+F3` previous, `Esc` closes) |
+| `Ctrl+E` | Edit a copy of the file / Revert to the original |
 | `F1` | About ScriptHub (version, links, Copy details for bug reports) |
 
 ## Development

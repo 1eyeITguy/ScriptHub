@@ -299,8 +299,23 @@ function Clear-ScriptHubOldRunFolder {
     }
 }
 
+function Get-ScriptHubTextHash {
+    # SHA256 of an edited copy, as Build-ScriptHubRunPlan -ScriptText writes it (UTF-8 with BOM).
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text)
+
+    $encoding = New-Object System.Text.UTF8Encoding -ArgumentList $true
+    $bytes = [byte[]]($encoding.GetPreamble() + $encoding.GetBytes($Text))
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '') }
+    finally { $sha.Dispose() }
+}
+
 function Build-ScriptHubRunPlan {
     # Writes run.ps1 (constant wrapper) and run.clixml (path + values) to a fresh folder and returns how to start it.
+    # With -ScriptText (an edited copy) the text is saved in that folder and run instead of ScriptPath; it still
+    # starts in the script's own folder so relative paths work.
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -312,7 +327,8 @@ function Build-ScriptHubRunPlan {
         [System.Collections.IDictionary]$Parameters,
         [Parameter(Mandatory = $true)][pscustomobject]$Environment,
         [string]$RunRoot,
-        [bool]$NoExit = $true
+        [bool]$NoExit = $true,
+        [AllowNull()][string]$ScriptText
     )
 
     $shellPath = Get-ScriptHubShellPath -Shell $Shell -Environment $Environment
@@ -323,17 +339,23 @@ function Build-ScriptHubRunPlan {
     $runDirectory = Join-Path -Path $RunRoot -ChildPath ([guid]::NewGuid().ToString())
     $null = [System.IO.Directory]::CreateDirectory($runDirectory)
 
+    $utf8Bom = New-Object System.Text.UTF8Encoding -ArgumentList $true
+    $runPath = $ScriptPath
+    if ($PSBoundParameters.ContainsKey('ScriptText') -and $null -ne $ScriptText) {
+        $runPath = Join-Path -Path $runDirectory -ChildPath ([System.IO.Path]::GetFileName($ScriptPath))
+        [System.IO.File]::WriteAllText($runPath, $ScriptText, $utf8Bom)
+    }
+
     $values = @{}
     if ($Parameters) { foreach ($key in $Parameters.Keys) { $values[[string]$key] = $Parameters[$key] } }
     $data = @{
-        ScriptPath       = $ScriptPath
+        ScriptPath       = $runPath
         Name             = $RelativePath
         Title            = 'ScriptHub - ' + $RelativePath
         RepoRoot         = $RepoRoot
         WorkingDirectory = [System.IO.Path]::GetDirectoryName($ScriptPath)
         Parameters       = $values
     }
-    $utf8Bom = New-Object System.Text.UTF8Encoding -ArgumentList $true
     $wrapperPath = Join-Path -Path $runDirectory -ChildPath 'run.ps1'
     $dataPath = Join-Path -Path $runDirectory -ChildPath 'run.clixml'
     [System.IO.File]::WriteAllText($dataPath, [System.Management.Automation.PSSerializer]::Serialize($data, 5), $utf8Bom)
@@ -354,6 +376,7 @@ function Build-ScriptHubRunPlan {
         RunDirectory = $runDirectory
         WrapperPath  = $wrapperPath
         DataPath     = $dataPath
+        ScriptPath   = $runPath
     }
 }
 

@@ -34,7 +34,34 @@ function Get-ScriptHubEnvironment {
         UserName   = $identity.Name
         PwshPath    = $pwshPath
         PwshVersion = $pwshVersion
+        VSCodePath  = Find-ScriptHubVSCode
     }
+}
+
+function Find-ScriptHubVSCode {
+    # Code.exe (or the Insiders build) for "Open in VS Code", or $null. Looks next to the 'code' command on
+    # PATH, then in the user and machine install folders.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $candidates = New-Object System.Collections.Generic.List[string]
+    foreach ($pair in @(@('code.cmd', 'Code.exe'), @('code-insiders.cmd', 'Code - Insiders.exe'))) {
+        foreach ($command in @(Get-Command -Name $pair[0] -CommandType Application -ErrorAction SilentlyContinue)) {
+            if (-not $command.Source) { continue }
+            $candidates.Add((Join-Path -Path (Split-Path -Path (Split-Path -Path $command.Source -Parent) -Parent) -ChildPath $pair[1]))
+            $candidates.Add($command.Source)
+        }
+    }
+    $bases = @($env:ProgramW6432, $env:ProgramFiles)
+    if ($env:LOCALAPPDATA) { $bases = @((Join-Path -Path $env:LOCALAPPDATA -ChildPath 'Programs')) + $bases }
+    foreach ($base in $bases) {
+        if ($base) { $candidates.Add((Join-Path -Path $base -ChildPath 'Microsoft VS Code\Code.exe')) }
+    }
+    foreach ($candidate in $candidates) {
+        if ([System.IO.File]::Exists($candidate)) { return $candidate }
+    }
+    return $null
 }
 
 $script:PwshInstallHint = 'Install it with: winget install --id Microsoft.PowerShell (or from https://aka.ms/powershell).'

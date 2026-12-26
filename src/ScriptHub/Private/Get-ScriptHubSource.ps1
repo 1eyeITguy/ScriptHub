@@ -82,6 +82,7 @@ function Read-ScriptHubManifest {
         ConfirmBeforeRun = $true
         RequirePinnedRef = $false
         RequireHashes    = $false
+        Folders          = @{}   # tree-relative folder path (lower case, '/') -> @{ Icon; Description }
         Warnings         = [string[]]@()
     }
     $file = Join-Path -Path $Root -ChildPath 'scripthub.json'
@@ -138,8 +139,44 @@ function Read-ScriptHubManifest {
         }
     }
 
+    # "folders": { "Install": { "icon": "\uE896", "description": "..." } }, paths relative to the folder shown.
+    $folders = Get-ScriptHubJsonValue -Object $data -Name 'folders'
+    if ($folders -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($entry in $folders.PSObject.Properties) {
+            $key = $entry.Name.Trim().Replace('\', '/').Trim('/')
+            $icon = Get-ScriptHubJsonValue -Object $entry.Value -Name 'icon'
+            $description = Get-ScriptHubJsonValue -Object $entry.Value -Name 'description'
+            if (-not $key -or -not (Test-ScriptHubRelativePath -Path $key) -or $entry.Value -isnot [System.Management.Automation.PSCustomObject]) {
+                $warnings.Add(('scripthub.json: folders["{0}"] must be a folder path with an icon and/or description; ignored.' -f $entry.Name))
+                continue
+            }
+            $glyph = ''
+            if ($null -ne $icon) {
+                $glyph = ConvertTo-ScriptHubGlyph -Value ([string]$icon)
+                if (-not $glyph) { $warnings.Add(('scripthub.json: folders["{0}"].icon must be one Segoe icon character, e.g. "\uE896" or "E896"; ignored.' -f $entry.Name)) }
+            }
+            $manifest.Folders[$key.ToLowerInvariant()] = [pscustomobject]@{ Icon = $glyph; Description = ([string]$description).Trim() }
+        }
+    }
+    elseif ($null -ne $folders) { $warnings.Add('scripthub.json: "folders" must be an object of folder paths; ignored.') }
+
     $manifest.Warnings = $warnings.ToArray()
     return $manifest
+}
+
+function ConvertTo-ScriptHubGlyph {
+    # A folder icon from scripthub.json: the character itself ("\uE896" in JSON) or its code ("E896", "U+E896",
+    # "0xE896", "&#xE896;"). Returns '' when it isn't a single character.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyString()][string]$Value)
+
+    $text = $Value.Trim()
+    if ($text -match '^(?:U\+|0x|\\u|&#x)?(?<hex>[0-9A-Fa-f]{4,5});?$') {
+        try { return [char]::ConvertFromUtf32([Convert]::ToInt32($Matches['hex'], 16)) } catch { return '' }   # surrogate range
+    }
+    if ($text.Length -eq 1 -or ($text.Length -eq 2 -and [char]::IsSurrogatePair($text, 0))) { return $text }
+    return ''
 }
 
 function Get-ScriptHubContentHash {
@@ -359,12 +396,15 @@ function Get-ScriptHubRunBlock {
     # it needs an explicit "Run anyway" in the confirmation instead.
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory = $true)][pscustomobject]$Source, [AllowNull()][pscustomobject]$Integrity)
+    param([Parameter(Mandatory = $true)][pscustomobject]$Source, [AllowNull()][pscustomobject]$Integrity, [switch]$Edited)
 
     $manifest = $Source.Manifest
     if ($null -eq $manifest) { return '' }
     if ($manifest.RequirePinnedRef -and -not $Source.IsPinned) {
         return ('This repo only allows running scripts from a tag or commit. Start ScriptHub with -Ref <tag or SHA> (now: {0}).' -f $Source.Ref)
+    }
+    if ($manifest.RequireHashes -and $Edited) {
+        return 'This repo only allows running scripts listed in scripthub.hashes.json, so an edited copy cannot be run. Revert (Ctrl+E) to run the original.'
     }
     if ($manifest.RequireHashes -and ($null -eq $Integrity -or $Integrity.Status -eq 'NotListed' -or $Integrity.Status -eq 'NoHashFile')) {
         return 'This repo only allows running scripts listed in scripthub.hashes.json, and this one is not.'

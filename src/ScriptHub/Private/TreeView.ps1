@@ -130,7 +130,8 @@ function Sync-ScriptHubTreeDisplay {
     if ($contentMode -and $text.Trim()) { $contentHits = $ui.ContentMatches }
 
     $display = Get-ScriptHubTreeDisplay -Tree $ui.Tree -Query $query -ContentMatches $contentHits -Expanded $ui.TreeExpanded `
-        -Favorites @(Get-ScriptHubFavoritePath -Settings $ui.Settings -Source $ui.Source) -Recent @($ui.RecentPaths)
+        -Favorites @(Get-ScriptHubFavoritePath -Settings $ui.Settings -Source $ui.Source) -Recent @($ui.RecentPaths) `
+        -Folders $(if ($ui.Source.Manifest) { $ui.Source.Manifest.Folders } else { @{} })
 
     $ui.TreeSearching = $display.Searching
     $ui.SuppressTreeSelection = $true
@@ -484,12 +485,13 @@ function Add-ScriptHubMenuItem {
     if ($Tooltip) { $item.ToolTip = $Tooltip }
     $item.Tag = @{ Action = $Action; Node = $Node }
     $item.Add_Click({
-            try { Invoke-ScriptHubTreeMenuAction -Action ([string]$this.Tag.Action) -Node $this.Tag.Node } catch { Show-ScriptHubUiError -ErrorRecord $_ }
+            try { Invoke-ScriptHubMenuAction -Action ([string]$this.Tag.Action) -Node $this.Tag.Node } catch { Show-ScriptHubUiError -ErrorRecord $_ }
         })
     $null = $Menu.Items.Add($item)
 }
 
-function Invoke-ScriptHubTreeMenuAction {
+function Invoke-ScriptHubMenuAction {
+    # Context menu (tree) and More menu (toolbar) commands.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$Action,
@@ -526,6 +528,9 @@ function Invoke-ScriptHubTreeMenuAction {
             if ($Node.IsFolder) { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $Node.FullPath) }
             else { Start-Process -FilePath 'explorer.exe' -ArgumentList ('/select,"{0}"' -f $Node.FullPath) }
         }
+        'clearCache' { Clear-ScriptHubCacheFromMenu }
+        'openDataFolder' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f (Get-ScriptHubDataDirectory)) }
+        'about' { Show-ScriptHubAbout }
     }
 }
 

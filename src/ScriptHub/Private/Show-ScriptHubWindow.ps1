@@ -60,7 +60,9 @@ function Show-ScriptHubWindow {
         'ParamScroll', 'GridParams',
         'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'StatusPwsh', 'TxtStatusPwsh', 'TxtStatusElevated',
         'Banner', 'TxtBanner', 'BtnBannerRetry', 'BtnBannerClose',
-        'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes', 'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity'
+        'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes', 'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity',
+        'BtnMore', 'BtnFind', 'BtnEdit', 'TxtEditGlyph', 'TxtEditLabel', 'BtnVSCode', 'BtnGitHub', 'EditBanner', 'TxtEditState',
+        'FindBar', 'TxtFind', 'TglFindCase', 'TglFindWord', 'TglFindRegex', 'TxtFindCount', 'BtnFindPrev', 'BtnFindNext', 'BtnFindClose', 'FindLayer'
     )
     foreach ($name in $names) {
         $element = $window.FindName($name)
@@ -69,6 +71,7 @@ function Show-ScriptHubWindow {
     }
     $script:UI = $ui
     Initialize-ScriptHubTreeView
+    Initialize-ScriptHubEditor
 
     Restore-ScriptHubWindowPlacement
     Sync-ScriptHubThemeButton
@@ -88,7 +91,17 @@ function Show-ScriptHubWindow {
             $evt = $_
             try {
                 if ($script:UI.SuppressTreeSelection) { return }   # tree rebuilt (search, favorites); the viewer stays
+                if (-not (Confirm-ScriptHubDiscardEdit)) {
+                    # Keep the edited file: put the selection back once this event is over.
+                    $null = $script:UI.Window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Input, [Action] {
+                            $ui = $script:UI
+                            $ui.SuppressTreeSelection = $true
+                            try { $null = Select-ScriptHubTreeItem -RelativePath $ui.Current.Node.RelativePath } finally { $ui.SuppressTreeSelection = $false }
+                        })
+                    return
+                }
                 $node = $evt.NewValue
+                $script:UI.FindPrefill = $true   # a content search result opens with Find filled in
                 if ($node -and $node.PSObject.Properties['Node'] -and $node.Node) { $node = $node.Node }   # display node -> data node
                 Show-ScriptHubFile -Node $node
             }
@@ -146,8 +159,12 @@ function Show-ScriptHubWindow {
         })
 
     # Keep the line-number gutter scrolled with the code.
+    # Keep the find highlights on their text.
     $ui.RtbCode.AddHandler([System.Windows.Controls.ScrollViewer]::ScrollChangedEvent, [System.Windows.Controls.ScrollChangedEventHandler] {
             $script:UI.RtbGutter.ScrollToVerticalOffset($args[1].VerticalOffset)
+            if ($script:UI.FindStarts.Length -gt 0) {
+                try { Sync-ScriptHubFindLayer } catch { Write-Verbose "Could not draw the find highlights: $($_.Exception.Message)" }
+            }
         })
 
     $toastTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -164,9 +181,28 @@ function Show-ScriptHubWindow {
                 $modifiers = [System.Windows.Input.Keyboard]::Modifiers
                 $ctrl = ($modifiers -eq [System.Windows.Input.ModifierKeys]::Control)
                 $ctrlShift = ($modifiers -eq ([System.Windows.Input.ModifierKeys]::Control -bor [System.Windows.Input.ModifierKeys]::Shift))
+                $none = ($modifiers -eq [System.Windows.Input.ModifierKeys]::None)
+                $shift = ($modifiers -eq [System.Windows.Input.ModifierKeys]::Shift)
                 if ($ctrlShift -and $evt.Key -eq [System.Windows.Input.Key]::F) {
                     $null = $script:UI.TxtSearch.Focus()
                     $script:UI.TxtSearch.SelectAll()
+                    $evt.Handled = $true
+                }
+                elseif ($ctrl -and $evt.Key -eq [System.Windows.Input.Key]::F) {
+                    Open-ScriptHubFind
+                    $evt.Handled = $true
+                }
+                elseif ($evt.Key -eq [System.Windows.Input.Key]::F3 -and ($none -or $shift)) {
+                    if (-not (Test-ScriptHubFindOpen)) { Open-ScriptHubFind }
+                    else { Move-ScriptHubFindMatch -Step $(if ($shift) { -1 } else { 1 }) }
+                    $evt.Handled = $true
+                }
+                elseif ($ctrl -and $evt.Key -eq [System.Windows.Input.Key]::E) {
+                    Switch-ScriptHubEditMode
+                    $evt.Handled = $true
+                }
+                elseif ($evt.Key -eq [System.Windows.Input.Key]::Escape -and $none -and (Test-ScriptHubFindOpen) -and -not $script:UI.TxtSearch.IsKeyboardFocusWithin) {
+                    Close-ScriptHubFind
                     $evt.Handled = $true
                 }
                 elseif ($evt.Key -eq [System.Windows.Input.Key]::F1 -and $modifiers -eq [System.Windows.Input.ModifierKeys]::None) {
@@ -196,9 +232,13 @@ function Show-ScriptHubWindow {
             catch { Show-ScriptHubUiError -ErrorRecord $_ }
         })
     $window.Add_Closing({
+            $evt = $_
+            try { if (-not (Confirm-ScriptHubDiscardEdit)) { $evt.Cancel = $true; return } } catch { Write-Verbose "Could not ask about edits: $($_.Exception.Message)" }
             try { Save-ScriptHubWindowPlacement } catch { Write-Verbose "Could not record window bounds: $($_.Exception.Message)" }
             try { Close-ScriptHubTreeView } catch { Write-Verbose "Could not stop the content search: $($_.Exception.Message)" }
             if ($script:UI.UpdateTimer) { $script:UI.UpdateTimer.Stop() }
+            $script:UI.FindTimer.Stop()
+            $script:UI.EditTimer.Stop()
         })
     # Reopen the file selected last time, once the tree has containers.
     $window.Add_Loaded({
@@ -258,6 +298,7 @@ function Invoke-ScriptHubRefresh {
     param()
 
     $ui = $script:UI
+    if (-not (Confirm-ScriptHubDiscardEdit)) { return }
     if ($ui.Source.Kind -eq 'GitHub') {
         Invoke-ScriptHubReload
         return
@@ -280,6 +321,7 @@ function Invoke-ScriptHubReload {
 
     $ui = $script:UI
     if ($script:LoadState) { return }   # a download is already running (F5 pressed again)
+    if (-not (Confirm-ScriptHubDiscardEdit)) { return }
     if ($ui.Source.Kind -ne 'GitHub' -or $null -eq $ui.SourceArguments) {
         Invoke-ScriptHubRefresh
         return

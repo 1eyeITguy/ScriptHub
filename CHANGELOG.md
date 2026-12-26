@@ -6,6 +6,19 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+### Added
+
+- Find in file (`Ctrl+F`): every match highlighted, `Enter` / `F3` to step through, match case, whole word and
+  regex options. A file opened from a content search starts with the term filled in.
+- Edit / Revert (`Ctrl+E`): change a copy of a script before running it. Nothing is written to the repo or the
+  cache. Run, Copy and VS Code use the edited text; the run confirmation always shows and says it is an edited
+  copy; the run log records it. ScriptHub asks before discarding edits. Repos with `requireHashes` don't allow
+  running edited copies.
+- Open in VS Code and Open on GitHub buttons in the viewer header.
+- Toolbar **...** menu: Clear downloaded copies (keeps the one on screen) and Open ScriptHub data folder.
+- `scripthub.json` `folders`: an icon and a description per folder.
+- Dark title bar in the dark theme, and a ScriptHub window and taskbar icon.
+
 ### Changed
 
 - Code cleanup with no change in behavior: duplicate helpers merged (file sizes, version labels, project links),

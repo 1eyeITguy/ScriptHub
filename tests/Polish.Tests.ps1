@@ -55,8 +55,55 @@ Describe 'Search query' {
     }
 }
 
+Describe 'Find in file' {
+    It 'finds every match, ignoring case unless asked' {
+        $r = InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'Get-Item get-item GET-ITEM' -Query 'get-item' }
+        $r.Starts | Should -Be @(0, 9, 18)
+        $r.Lengths | Should -Be @(8, 8, 8)
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'Get-Item get-item' -Query 'get-item' -MatchCase }).Starts | Should -Be @(9)
+    }
+
+    It 'treats the query as text, not a pattern, unless Regex is on' {
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'a.b axb (c)' -Query 'a.b' }).Starts | Should -Be @(0)
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'a.b axb (c)' -Query 'a.b' -Regex }).Starts | Should -Be @(0, 4)
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'a.b axb (c)' -Query '(c)' }).Starts | Should -Be @(8)
+    }
+
+    It 'matches whole words, also for words that start or end with a symbol' {
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text '$path $pathName path' -Query 'path' -WholeWord }).Starts | Should -Be @(1, 16)
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text '$path $pathName' -Query '$path' -WholeWord }).Starts | Should -Be @(0)
+    }
+
+    It 'reports a bad pattern, skips empty matches and stops at the limit' {
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'x' -Query '[oops' -Regex }).Error | Should -Not -BeNullOrEmpty
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text "a`nb" -Query '^' -Regex }).Starts.Length | Should -Be 0
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text "a`nb" -Query '^\w' -Regex }).Starts | Should -Be @(0, 2)
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text ('ab' * 50) -Query 'a' -Limit 10 }).Starts.Length | Should -Be 10
+        (InModuleScope ScriptHub { Find-ScriptHubTextMatch -Text 'abc' -Query '' }).Starts.Length | Should -Be 0
+    }
+
+    It 'finds where the next match after a position is' {
+        InModuleScope ScriptHub { Get-ScriptHubLowerBound -Sorted @(3, 8, 8, 20) -Value 8 } | Should -Be 1
+        InModuleScope ScriptHub { Get-ScriptHubLowerBound -Sorted @(3, 8, 8, 20) -Value 9 } | Should -Be 3
+        InModuleScope ScriptHub { Get-ScriptHubLowerBound -Sorted @(3, 8, 8, 20) -Value 21 } | Should -Be 4
+        InModuleScope ScriptHub { Get-ScriptHubLowerBound -Sorted @() -Value 1 } | Should -Be 0
+    }
+}
+
 Describe 'Tree display model' {
     BeforeAll { $script:Tree = Get-TestTree }
+
+    It 'shows folder icons and descriptions from scripthub.json' {
+        $folders = @{ 'network' = [pscustomobject]@{ Icon = [string][char]0xE968; Description = 'Network tools' } }
+        $display = InModuleScope ScriptHub -Parameters @{ T = $script:Tree; F = $folders } { param($T, $F) Get-ScriptHubTreeDisplay -Tree $T -Folders $F }
+        $network = @($display.Items | Where-Object { $_.Name -eq 'Network' })[0]
+        $network.HasIcon | Should -BeTrue
+        $network.Icon | Should -Be ([string][char]0xE968)
+        $network.Tip | Should -Be "Network`nNetwork tools"
+        $install = @($display.Items | Where-Object { $_.Name -eq 'Install' })[0]
+        $install.HasIcon | Should -BeFalse
+        $install.Tip | Should -Be 'Install'
+    }
 
     It 'shows the whole tree, folders collapsed, when not searching' {
         $display = InModuleScope ScriptHub -Parameters @{ T = $script:Tree } { param($T) Get-ScriptHubTreeDisplay -Tree $T }

@@ -7,7 +7,8 @@ BeforeDiscovery {
     foreach ($folder in @('src', 'build', 'launcher')) {
         $path = Join-Path $repoRoot $folder
         if (-not (Test-Path -LiteralPath $path)) { continue }
-        Get-ChildItem -LiteralPath $path -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1', '*.xaml' | ForEach-Object {
+        # Filter on Extension: 5.1's -Include also matches unrelated files (e.g. ScriptHub.ico).
+        Get-ChildItem -LiteralPath $path -Recurse -File | Where-Object { @('.ps1', '.psm1', '.psd1', '.xaml') -contains $_.Extension.ToLowerInvariant() } | ForEach-Object {
             $asciiFiles.Add(@{ Path = $_.FullName; Name = $_.FullName.Substring($repoRoot.Length + 1) })
         }
     }

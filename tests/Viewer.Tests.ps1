@@ -44,6 +44,33 @@ Describe 'WPF document builders' -Skip:(-not $isSta) {
         ($roundTrip -replace '\r\n', "`n").TrimEnd("`n") | Should -Be (($text -replace '\r\n', "`n").TrimEnd("`n"))
     }
 
+    It 'maps document text to positions, across colored runs and added paragraphs' {
+        $result = InModuleScope ScriptHub {
+            $text = "`$a = 'x' # one`r`nGet-Item `$a`r`n"
+            $code = Build-ScriptHubCodeDocument -Text $text -Language 'powershell'
+            $doc = $code.Document
+            # A line added in edit mode (Enter) is a new paragraph: it gets the document's line height, no margin.
+            $added = New-Object System.Windows.Documents.Paragraph -ArgumentList (New-Object System.Windows.Documents.Run -ArgumentList 'Write-Output 1')
+            $doc.Blocks.Add($added)
+            $map = Get-ScriptHubDocumentMap -Document $doc
+            $found = Find-ScriptHubTextMatch -Text $map.Text -Query 'item $a'
+            $start = Get-ScriptHubDocumentPointer -Map $map -Offset $found.Starts[0]
+            $end = Get-ScriptHubDocumentPointer -Map $map -Offset ($found.Starts[0] + $found.Lengths[0]) -End
+            [pscustomobject]@{
+                Text       = $map.Text
+                LineStarts = $map.LineStarts
+                Range      = (New-Object System.Windows.Documents.TextRange -ArgumentList $start, $end).Text
+                Margin     = $added.Margin.Top
+                LineHeight = $added.LineHeight
+            }
+        }
+        $result.Text | Should -BeExactly "`$a = 'x' # one`nGet-Item `$a`n`nWrite-Output 1"
+        $result.LineStarts | Should -Be @(0, 15, 27, 28)
+        $result.Range | Should -BeExactly 'Item $a'
+        $result.Margin | Should -Be 0
+        $result.LineHeight | Should -Be 20
+    }
+
     It 'builds a Markdown preview of the fixture README with every block type' {
         $summary = InModuleScope ScriptHub -Parameters @{ Root = $fixture } {
             param($Root)
