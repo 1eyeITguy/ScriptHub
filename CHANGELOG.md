@@ -9,6 +9,12 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 ### Added
 
 - Launcher template: a blank `$HubVer` means "the newest ScriptHub release".
+- Tree search (`Ctrl+Shift+F`): filters on name, path and synopsis; `tag:` filters by badge; optional search inside
+  files, run in the background. Matching folders open and show how many files match.
+- Favorites (`Ctrl+D`, star button, context menu) and Recent (last 10 runs) folders at the top of the tree, kept per
+  repo in settings.json. Recent entries can be removed, or the list cleared, without touching the run log.
+- Tree context menu: add/remove favorite, copy path, copy raw URL, open on GitHub, open containing folder.
+- Reopens the last selected file; open folders stay open when the tree is rebuilt.
 
 ## [26.12.26.1] - 2026-12-26
 

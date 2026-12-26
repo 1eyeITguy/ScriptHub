@@ -52,6 +52,7 @@ function Show-ScriptHubWindow {
     }
     $names = @(
         'BtnTheme', 'TxtThemeGlyph', 'TxtSource', 'BtnRefresh', 'ColTree', 'TxtTreeHeader', 'TreeFiles', 'TxtTreeEmpty',
+        'TxtSearch', 'BtnSearchClear', 'TglSearchContent', 'TxtSearchInfo', 'BtnFavorite', 'TxtFavoriteGlyph',
         'TxtFilePath', 'TxtFileSize', 'TxtFileNotice', 'MdModeHost', 'RbSource', 'RbPreview', 'BtnCopy',
         'CodeView', 'RtbGutter', 'RtbCode', 'TxtCode', 'MdPreview', 'TxtViewerMessage', 'Toast', 'TxtToast',
         'MetaRow', 'PnlBadges', 'TxtSynopsis', 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated',
@@ -67,6 +68,7 @@ function Show-ScriptHubWindow {
         $ui[$name] = $element
     }
     $script:UI = $ui
+    Initialize-ScriptHubTreeView
 
     Restore-ScriptHubWindowPlacement
     Sync-ScriptHubThemeButton
@@ -81,7 +83,16 @@ function Show-ScriptHubWindow {
     # In .NET event handlers PowerShell sets $this = sender and $_ = event args.
     $ui.TreeFiles.Add_SelectedItemChanged({
             $evt = $_
-            try { Show-ScriptHubFile -Node $evt.NewValue } catch { Show-ScriptHubUiError -ErrorRecord $_ }
+            try {
+                if ($script:UI.SuppressTreeSelection) { return }   # tree rebuilt (search, favorites); the viewer stays
+                $node = $evt.NewValue
+                if ($node -and $node.PSObject.Properties['Node'] -and $node.Node) { $node = $node.Node }   # display node -> data node
+                Show-ScriptHubFile -Node $node
+            }
+            catch { Show-ScriptHubUiError -ErrorRecord $_ }
+        })
+    $ui.BtnFavorite.Add_Click({
+            try { Switch-ScriptHubFavorite } catch { Show-ScriptHubUiError -ErrorRecord $_ }
         })
     $ui.BtnRefresh.Add_Click({
             try { Invoke-ScriptHubRefresh } catch { Show-ScriptHubUiError -ErrorRecord $_ }
@@ -147,8 +158,23 @@ function Show-ScriptHubWindow {
     $window.Add_PreviewKeyDown({
             $evt = $_
             try {
-                $ctrl = ([System.Windows.Input.Keyboard]::Modifiers -eq [System.Windows.Input.ModifierKeys]::Control)
-                if ($evt.Key -eq [System.Windows.Input.Key]::F5) {
+                $modifiers = [System.Windows.Input.Keyboard]::Modifiers
+                $ctrl = ($modifiers -eq [System.Windows.Input.ModifierKeys]::Control)
+                $ctrlShift = ($modifiers -eq ([System.Windows.Input.ModifierKeys]::Control -bor [System.Windows.Input.ModifierKeys]::Shift))
+                if ($ctrlShift -and $evt.Key -eq [System.Windows.Input.Key]::F) {
+                    $null = $script:UI.TxtSearch.Focus()
+                    $script:UI.TxtSearch.SelectAll()
+                    $evt.Handled = $true
+                }
+                elseif ($ctrl -and $evt.Key -eq [System.Windows.Input.Key]::D) {
+                    Switch-ScriptHubFavorite
+                    $evt.Handled = $true
+                }
+                elseif ($evt.Key -eq [System.Windows.Input.Key]::Escape -and $modifiers -eq [System.Windows.Input.ModifierKeys]::None -and $script:UI.TxtSearch.Text) {
+                    Clear-ScriptHubTreeSearch
+                    $evt.Handled = $true
+                }
+                elseif ($evt.Key -eq [System.Windows.Input.Key]::F5) {
                     Invoke-ScriptHubRefresh
                     $evt.Handled = $true
                 }
@@ -164,7 +190,12 @@ function Show-ScriptHubWindow {
         })
     $window.Add_Closing({
             try { Save-ScriptHubWindowPlacement } catch { Write-Verbose "Could not record window bounds: $($_.Exception.Message)" }
+            try { Close-ScriptHubTreeView } catch { Write-Verbose "Could not stop the content search: $($_.Exception.Message)" }
             if ($script:UI.UpdateTimer) { $script:UI.UpdateTimer.Stop() }
+        })
+    # Reopen the file selected last time (SPEC 6), once the tree has containers.
+    $window.Add_Loaded({
+            try { Restore-ScriptHubLastFile } catch { Write-Verbose "Could not reopen the last file: $($_.Exception.Message)" }
         })
     if (-not (Test-ScriptHubUpdateCheckDisabled -NoUpdateCheck:$NoUpdateCheck) -and $script:ModuleVersion -gt [version]'0.0.0') {
         $window.Add_ContentRendered({
@@ -187,23 +218,32 @@ function Sync-ScriptHubTreeView {
     $ui = $script:UI
     $tree = $ui.Tree
     $scripts = @(Add-ScriptHubTreeBadgeSlot -Tree $tree)   # before binding, so badges can appear later
-    $ui.TreeFiles.ItemsSource = $tree.Children
+    $ui.ContentMatches = $null
+    $ui.ContentCache.Clear()
+    Sync-ScriptHubRecent
+    Sync-ScriptHubTreeDisplay   # TreeView.ps1: Favorites, Recent, search filter
     Invoke-ScriptHubBadgeScan -Nodes $scripts
     $header = $tree.Name
     if ($ui.Source.Kind -eq 'GitHub' -and -not $ui.Source.SubPath) { $header = $ui.Source.Repo }   # not the cache folder's name
     $ui.TxtTreeHeader.Text = $header.ToUpperInvariant()
 
-    if ($tree.FileCount -eq 0) {
-        $ui.TxtTreeEmpty.Text = 'No matching files in this folder.'
-        $ui.TxtTreeEmpty.Visibility = [System.Windows.Visibility]::Visible
-    }
-    else {
-        $ui.TxtTreeEmpty.Visibility = [System.Windows.Visibility]::Collapsed
-    }
-
     $scriptCount = @(Get-ScriptTreeNode -Tree $tree -FilesOnly | Where-Object { $_.Extension -eq '.ps1' }).Count
     $noun = if ($scriptCount -eq 1) { 'script' } else { 'scripts' }
     $ui.TxtStatusCount.Text = '{0} {1} ({2} files)' -f $scriptCount, $noun, $tree.FileCount
+}
+
+function Restore-ScriptHubLastFile {
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($ui.Current) { return }
+    $path = Get-ScriptHubLastFile -Settings $ui.Settings -Source $ui.Source
+    if (-not $path) { return }
+    if (Select-ScriptHubTreeItem -RelativePath $path -Reveal) {
+        $container = Find-ScriptHubTreeContainer -ItemsControl $ui.TreeFiles -RelativePath $path
+        if ($container) { $null = $container.Focus() }
+    }
 }
 
 function Invoke-ScriptHubRefresh {

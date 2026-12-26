@@ -102,4 +102,9 @@
     <SolidColorBrush x:Key="Brush.Badge.Verified" Color="#388A34"/>
     <SolidColorBrush x:Key="Brush.Badge.Mismatch" Color="#A1260D"/>
     <SolidColorBrush x:Key="Brush.Badge.Unlisted" Color="#424242"/>
-</ResourceDictionary>
+
+    <!-- Phase 5: favorites, Find in file (Light+ find match / current match), edit mode -->
+    <SolidColorBrush x:Key="Brush.Favorite" Color="#B8860B"/>
+    <SolidColorBrush x:Key="Brush.FindMatch" Color="#F6E3A4"/>
+    <SolidColorBrush x:Key="Brush.FindCurrent" Color="#F2B740"/>
+    <SolidColorBrush x:Key="Brush.Editing" Color="#B58900"/></ResourceDictionary>

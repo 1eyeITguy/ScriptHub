@@ -17,6 +17,7 @@ function Show-ScriptHubFile {
     $ui.TxtFileNotice.Text = ''
     Clear-ScriptHubRunPanel
 
+    Sync-ScriptHubFavoriteButton
     if ($null -eq $Node) {
         $ui.TxtFilePath.Text = 'No file selected'
         $ui.TxtFileSize.Text = ''
@@ -24,7 +25,7 @@ function Show-ScriptHubFile {
         return
     }
     if ($Node.IsFolder) {
-        $ui.TxtFilePath.Text = $Node.RelativePath
+        $ui.TxtFilePath.Text = $(if ($Node.RelativePath) { $Node.RelativePath } else { $Node.Name })   # Favorites / Recent have no path
         $noun = if ($Node.FileCount -eq 1) { 'file' } else { 'files' }
         $ui.TxtFileSize.Text = '{0} {1}' -f $Node.FileCount, $noun
         Show-ScriptHubViewerMessage -Message 'Select a file in the tree to view it.'
@@ -56,6 +57,8 @@ function Show-ScriptHubFile {
         IsLarge  = ($content.Size -gt $script:HighlightLimitBytes)
     }
     $ui.BtnCopy.IsEnabled = $true
+    Sync-ScriptHubFavoriteButton
+    try { Set-ScriptHubLastFile -Settings $ui.Settings -Source $ui.Source -RelativePath $Node.RelativePath } catch { Write-Verbose "Could not remember the file: $($_.Exception.Message)" }
 
     if ($language -eq 'markdown') {
         $ui.SuppressModeEvents = $true

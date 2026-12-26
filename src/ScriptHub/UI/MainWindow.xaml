@@ -95,6 +95,29 @@
                 <DockPanel>
                     <TextBlock x:Name="TxtTreeHeader" DockPanel.Dock="Top" Margin="20,10,12,6" FontSize="11" FontWeight="SemiBold"
                                Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
+                    <!-- Tree search (SPEC 6): names, paths, synopsis, tag:; the toggle searches file contents -->
+                    <Grid DockPanel.Dock="Top" Margin="12,0,10,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid>
+                            <TextBox x:Name="TxtSearch" Style="{DynamicResource FormTextBox}" Tag="Search (Ctrl+Shift+F)" Padding="4,3,24,3"
+                                     AutomationProperties.Name="Search scripts"
+                                     ToolTip="Filter by name, folder or synopsis. tag:admin, tag:reboot, tag:ps7 ... filter by badge. Esc clears."/>
+                            <Button x:Name="BtnSearchClear" Style="{DynamicResource ToolbarButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    MinWidth="22" Height="22" Padding="4,0" Margin="0,0,1,0" Visibility="Collapsed"
+                                    ToolTip="Clear search (Esc)" AutomationProperties.Name="Clear search">
+                                <TextBlock Text="&#xE711;" FontFamily="{DynamicResource Font.Icons}" FontSize="10"/>
+                            </Button>
+                        </Grid>
+                        <ToggleButton x:Name="TglSearchContent" Grid.Column="1" Style="{DynamicResource IconToggle}" Margin="4,0,0,0" Height="26"
+                                      ToolTip="Search inside files" AutomationProperties.Name="Search inside files">
+                            <TextBlock Text="&#xE8A5;" FontFamily="{DynamicResource Font.Icons}" FontSize="13"/>
+                        </ToggleButton>
+                    </Grid>
+                    <TextBlock x:Name="TxtSearchInfo" DockPanel.Dock="Top" Margin="20,0,12,4" FontSize="11" Visibility="Collapsed"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextMuted}"/>
                     <Grid>
                         <TreeView x:Name="TreeFiles" AutomationProperties.Name="Scripts">
                             <TreeView.ItemTemplate>
@@ -103,7 +126,12 @@
                                         <TextBlock x:Name="Glyph" Text="&#xE8A5;" FontFamily="{DynamicResource Font.Icons}" FontSize="13"
                                                    Width="18" Margin="0,0,4,0" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource Brush.Icon.Other}"/>
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="NameText" Text="{Binding Name}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="Star" Text="&#xE735;" FontFamily="{DynamicResource Font.Icons}" FontSize="10" Margin="5,0,0,0"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.Favorite}" Visibility="Collapsed"
+                                                   ToolTip="Favorite"/>
+                                        <TextBlock x:Name="Detail" Text="{Binding Detail}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brush.TextMuted}"/>
                                         <!-- Badges (filled in the background for .ps1 files; see RunPanel.ps1) -->
                                         <ItemsControl ItemsSource="{Binding TreeBadges}" Margin="4,0,0,0" VerticalAlignment="Center"
                                                       Focusable="False" IsTabStop="False">
@@ -166,6 +194,23 @@
                                             <Setter TargetName="Glyph" Property="Text" Value="&#xE756;"/>
                                             <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Icon.Shell}"/>
                                         </DataTrigger>
+                                        <!-- Phase 5: virtual folders, favorite star, detail text (TreeSearch.ps1) -->
+                                        <DataTrigger Binding="{Binding Kind}" Value="favorites">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE735;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Favorite}"/>
+                                            <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="recent">
+                                            <Setter TargetName="Glyph" Property="Text" Value="&#xE81C;"/>
+                                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}"/>
+                                            <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                            <Setter TargetName="Star" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Detail}" Value="">
+                                            <Setter TargetName="Detail" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
                                     </HierarchicalDataTemplate.Triggers>
                                 </HierarchicalDataTemplate>
                             </TreeView.ItemTemplate>
@@ -194,6 +239,10 @@
                                                  AutomationProperties.Name="Show Markdown preview"/>
                                 </StackPanel>
                             </Border>
+                            <Button x:Name="BtnFavorite" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False" Margin="0,0,2,0"
+                                    ToolTip="Add to Favorites (Ctrl+D)" AutomationProperties.Name="Toggle favorite">
+                                <TextBlock x:Name="TxtFavoriteGlyph" Text="&#xE734;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" VerticalAlignment="Center"/>
+                            </Button>
                             <Button x:Name="BtnCopy" Style="{DynamicResource ToolbarButton}" Height="28" IsEnabled="False"
                                     ToolTip="Copy the whole file (Ctrl+C with nothing selected)" AutomationProperties.Name="Copy file">
                                 <StackPanel Orientation="Horizontal">

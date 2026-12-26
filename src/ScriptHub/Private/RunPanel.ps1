@@ -65,6 +65,11 @@ function Add-ScriptHubTreeBadgeSlot {
             $collection = [System.Collections.ObjectModel.ObservableCollection[object]]::new()
             $node.PSObject.Properties.Add((New-Object System.Management.Automation.PSNoteProperty -ArgumentList 'TreeBadges', $collection.PSObject.BaseObject))
         }
+        # Filled by the badge scan; the tree search matches on them (TreeSearch.ps1).
+        if (-not $node.PSObject.Properties['SearchSynopsis']) {
+            $node.PSObject.Properties.Add((New-Object System.Management.Automation.PSNoteProperty -ArgumentList 'SearchSynopsis', ''))
+            $node.PSObject.Properties.Add((New-Object System.Management.Automation.PSNoteProperty -ArgumentList 'SearchTags', ([string[]]@())))
+        }
         $node
     }
 }
@@ -119,6 +124,10 @@ function Invoke-ScriptHubBadgeScanStep {
                 try { Invoke-ScriptHubBadgeScanStep } catch { Write-Verbose "Badge scan stopped: $($_.Exception.Message)" }
             })
     }
+    else {
+        # Synopses and tags are known now: a name search can match them.
+        Complete-ScriptHubSearchScan
+    }
 }
 
 function Sync-ScriptHubTreeBadge {
@@ -128,6 +137,10 @@ function Sync-ScriptHubTreeBadge {
         [Parameter(Mandatory = $true)][pscustomobject]$Metadata
     )
 
+    if ($Node.PSObject.Properties['SearchSynopsis']) {
+        $Node.SearchSynopsis = ([string]$Metadata.Synopsis -replace '\s+', ' ').Trim()
+        $Node.SearchTags = [string[]]@(Get-ScriptHubSearchTag -Badges @($Metadata.Badges))
+    }
     if (-not $Node.PSObject.Properties['TreeBadges']) { return }
     $list = $Node.TreeBadges
     $list.Clear()
@@ -705,6 +718,7 @@ function Invoke-ScriptHubRunCommand {
             -Edited $false -ParameterNames @($check.Parameters.Keys) -Elevated $plan.Elevated -Shell $shell -User $ui.Environment.UserName `
             -Commit $source.Sha -Integrity $integrity.Status -Override $mismatch -FromCache ([bool]$source.FromCache)
         $null = Write-ScriptHubRunHistory -Entry $entry
+        try { Sync-ScriptHubRecent; Sync-ScriptHubTreeDisplay } catch { Write-Verbose "Could not refresh Recent: $($_.Exception.Message)" }
     }
     catch { Write-Warning "ScriptHub could not write the run history: $($_.Exception.Message)" }
 

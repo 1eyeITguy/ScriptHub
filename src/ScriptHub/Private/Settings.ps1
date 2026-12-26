@@ -47,6 +47,10 @@ function Get-ScriptHubDefaultSetting {
         LatestVersionUrl   = ''
         LatestIsPrerelease = $false
         SkippedVersion     = ''
+        Favorites          = @{}  # source key -> repo paths (Favorites.ps1)
+        RecentHidden       = @{}  # source key -> @{ repo path -> time } ("Remove from Recent")
+        RecentClearedAt    = @{}  # source key -> time ("Clear Recent")
+        LastFile           = @{}  # source key -> repo path of the last selected file
     }
 }
 

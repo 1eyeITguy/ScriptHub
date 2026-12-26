@@ -13,7 +13,7 @@ because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
 > **Alpha.** This build browses a **GitHub repo or a local folder**, shows files with syntax highlighting and
 > a Markdown preview, and runs scripts (with a parameter form). Start it with no install through a launcher or
-> the bootstrap (below), or from a clone. Favorites/recent, edit mode and the PowerShell Gallery package come later
+> the bootstrap (below), or from a clone. Tree search and Favorites/Recent are in; edit mode and the PowerShell Gallery package come later
 > (see [the spec](docs/design/SPEC.md)).
 
 ## Requirements
@@ -84,6 +84,14 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
 - VS Code Dark+ / Light+ themes, toggled live from the toolbar
 - Remembers theme, Markdown mode, Run shell, window size/position and tree width (`%LOCALAPPDATA%\ScriptHub\settings.json`)
 - Runs `.ps1` scripts in a new PowerShell window (see below), with badges and a parameter form
+- **Search** above the tree (`Ctrl+Shift+F`): filters on file name, folder path and synopsis as you type (every word
+  must match). `tag:admin`, `tag:ps7`, `tag:readonly` or a `# scripthub: tags=` name filters by badge. The file icon
+  next to the box switches to searching **inside** files (in the background; files over 1 MB are skipped)
+- **Favorites** (star in the header, `Ctrl+D`, or right-click) and **Recent** (the last 10 scripts you ran) appear as
+  folders at the top of the tree. Both are kept per repo, so they work across branches and `-Repo repo/folder`
+  views. Right-click a recent script to remove it, or the Recent folder to clear it (the run log is kept)
+- Right-click a file for Copy path, Copy raw URL / Open on GitHub (GitHub sources) and Open containing folder
+- Reopens the file you had selected last time
 
 ## GitHub repos
 
@@ -202,6 +210,8 @@ it), so it doesn't mark a script as 5.1-only.
 | `F5` | Refresh the tree (GitHub: download again) |
 | `Ctrl+C` | Copy the selection, or the whole file when nothing is selected |
 | `Ctrl+Enter` | Run the selected script (with confirmation) |
+| `Ctrl+Shift+F` | Search the tree (`Esc` clears; `Down` / `Enter` moves to the first result) |
+| `Ctrl+D` | Add or remove the current file from Favorites |
 
 ## Development
 
