@@ -8,6 +8,8 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ### Added
 
+- `-Repo repo/folder` shortcut and `-Folder` alias for `-Path`. Network shares work with `-LocalPath`, and mapped
+  network drives are converted to UNC paths so elevated runs can reach them.
 - Phase 4 GitHub source (Alpha):
   - `Start-ScriptHub -Owner <o> -Repo <r> [-Ref <branch|tag|SHA>] [-Path <folder>] [-Token <t>]` downloads the
     repo as one zip in a background runspace, with a progress window (Cancel works). The default branch comes from

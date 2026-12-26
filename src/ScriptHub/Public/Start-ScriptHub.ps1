@@ -14,20 +14,21 @@ function Start-ScriptHub {
         GitHub user or organization that owns the scripts repo.
 
     .PARAMETER Repo
-        Name of the scripts repo.
+        Name of the scripts repo. 'repo/folder' is a shortcut for -Repo repo -Path folder.
 
     .PARAMETER Ref
         Branch, tag or commit SHA. Defaults to the repo's default branch.
 
     .PARAMETER Path
-        Subfolder to treat as the root of the tree (for example 'scripts').
+        Subfolder to treat as the root of the tree (for example 'scripts'). Alias: -Folder.
 
     .PARAMETER Token
         GitHub token for private repos (read access to contents is enough). Defaults to $env:GITHUB_TOKEN.
         Only sent to github.com / api.github.com, never stored.
 
     .PARAMETER LocalPath
-        Browse a local folder instead of GitHub.
+        Browse a local folder or network share (\\server\share\folder) instead of GitHub. A mapped drive
+        (Z:\scripts) is converted to its UNC path, because elevated windows can't see mapped drives.
 
     .PARAMETER Theme
         Dark, Light or System. Defaults to the last theme used, or Dark.
@@ -51,7 +52,15 @@ function Start-ScriptHub {
         Start-ScriptHub -Owner contoso -Repo it-scripts -Ref v2.1 -Path scripts
 
     .EXAMPLE
+        Start-ScriptHub -Owner contoso -Repo it-scripts/cloudscripts
+
+        Same as -Repo it-scripts -Path cloudscripts.
+
+    .EXAMPLE
         Start-ScriptHub -LocalPath C:\MyScripts
+
+    .EXAMPLE
+        Start-ScriptHub -LocalPath \\fileserver\it\scripts
 
     .EXAMPLE
         Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless -PassThru
@@ -71,6 +80,7 @@ function Start-ScriptHub {
         [Parameter(ParameterSetName = 'GitHub')]
         [string]$Ref,
 
+        [Alias('Folder')]
         [string]$Path,
 
         [Parameter(ParameterSetName = 'GitHub')]
@@ -95,6 +105,16 @@ function Start-ScriptHub {
     # Get-ScriptHubSource arguments (also kept by the window for Refresh / Retry).
     $sourceArguments = @{}
     if ($PSCmdlet.ParameterSetName -eq 'GitHub') {
+        # -Repo 'repo/folder' (or 'repo\folder') is a shortcut for -Repo repo -Path folder.
+        $repoParts = $Repo.Trim('/', '\') -split '[/\\]', 2
+        if ($repoParts.Count -gt 1 -and $repoParts[1]) {
+            if ($Path) {
+                $exception = New-Object System.ArgumentException -ArgumentList ('Give the folder once: either -Repo {0} or -Path {1}, not both.' -f $Repo, $Path)
+                $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.InvalidArgument', ([System.Management.Automation.ErrorCategory]::InvalidArgument), $Repo))
+            }
+            $Path = $repoParts[1]
+        }
+        $Repo = $repoParts[0]
         try { Assert-ScriptHubRepoName -Owner $Owner -Repo $Repo -Ref $Ref }
         catch {
             $exception = New-Object System.ArgumentException -ArgumentList $_.Exception.Message
@@ -112,7 +132,7 @@ function Start-ScriptHub {
             $exception = New-Object System.IO.DirectoryNotFoundException -ArgumentList "Folder not found: $LocalPath"
             $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.FolderNotFound', ([System.Management.Automation.ErrorCategory]::ObjectNotFound), $LocalPath))
         }
-        $sourceArguments['LocalPath'] = $resolved
+        $sourceArguments['LocalPath'] = ConvertTo-ScriptHubUncPath -Path $resolved
     }
     if ($Path) {
         if (-not (Test-ScriptHubRelativePath -Path $Path)) {

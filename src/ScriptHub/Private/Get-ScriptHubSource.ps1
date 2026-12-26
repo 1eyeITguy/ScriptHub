@@ -31,6 +31,33 @@ function ConvertTo-ScriptHubUtcDate {
     return $null
 }
 
+function ConvertTo-ScriptHubUncPath {
+    # Z:\scripts on a mapped network drive -> \\server\share\scripts. Elevated windows don't see the
+    # user's mapped drives, so a script run "as admin" from Z: would fail with "path not found".
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$RemoteRoot
+    )
+
+    if ($Path -notmatch '^([A-Za-z]):(\\|$)') { return $Path }
+    $letter = $Matches[1].ToUpperInvariant() + ':'
+    if (-not $PSBoundParameters.ContainsKey('RemoteRoot')) {
+        $RemoteRoot = $null
+        try {
+            $drive = New-Object System.IO.DriveInfo -ArgumentList $letter
+            if ($drive.DriveType -eq [System.IO.DriveType]::Network) {
+                $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='{0}'" -f $letter) -ErrorAction Stop
+                if ($disk) { $RemoteRoot = [string]$disk.ProviderName }
+            }
+        }
+        catch { $RemoteRoot = $null }
+    }
+    if (-not $RemoteRoot -or -not $RemoteRoot.StartsWith('\\')) { return $Path }
+    return $RemoteRoot.TrimEnd('\') + $Path.Substring(2)
+}
+
 function Test-ScriptHubRelativePath {
     # True for a relative path that stays inside its root ('scripts', 'a/b'); false for '..', 'C:\x', '/x'.
     [CmdletBinding()]

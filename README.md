@@ -32,9 +32,11 @@ Import-Module .\src\ScriptHub\ScriptHub.psd1 -Force
 # A GitHub repo (downloaded as a zip; no git needed)
 Start-ScriptHub -Owner contoso -Repo it-scripts
 Start-ScriptHub -Owner contoso -Repo it-scripts -Path scripts -Ref v2.1
+Start-ScriptHub -Owner contoso -Repo it-scripts/scripts         # same as -Path scripts
 
 # A local folder
 Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts
+Start-ScriptHub -LocalPath \\fileserver\it\scripts                # network share
 ```
 
 If the execution policy blocks the import (Restricted is the default on clean installs), run
@@ -55,8 +57,8 @@ The PowerShell Gallery install comes with the first stable release.
 | `-Owner`, `-Repo` | | GitHub user/organization and repo |
 | `-Ref` | default branch | Branch, tag or commit SHA. Pin to a tag or SHA for safety |
 | `-Token` | `$env:GITHUB_TOKEN` | For private repos. Sent only to GitHub, never stored |
-| `-LocalPath` | | Browse a local folder instead |
-| `-Path` | root (or `scripthub.json`) | Subfolder to treat as the root of the tree, e.g. `scripts` |
+| `-LocalPath` | | Browse a local folder or network share instead. Mapped drives (`Z:\`) become UNC paths so elevated runs can reach them |
+| `-Path` | root (or `scripthub.json`) | Subfolder to treat as the root of the tree, e.g. `scripts`. Alias `-Folder`; `-Repo repo/scripts` is a shortcut |
 | `-Include` | `*.ps1,*.md,*.sh,*.xml,*.json` | File globs to show |
 | `-Theme` | last used, else `Dark` | `Dark`, `Light` or `System` |
 | `-Headless` | off | Build the tree and parse the scripts without a window; returns a summary object |

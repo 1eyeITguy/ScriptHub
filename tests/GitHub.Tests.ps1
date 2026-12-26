@@ -255,6 +255,57 @@ Describe 'Download, cache and offline fallback' {
         }
         finally { Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue }
     }
+
+    It 'accepts -Repo repo/folder and -Folder as shortcuts for -Path' {
+        $global:ScriptHubTestZip = New-TestZip -Path (Join-Path $TestDrive ('sub-' + [guid]::NewGuid().ToString('N') + '.zip')) -Comment $script:Sha -Entries @{
+            'OSD-main/cloudscripts/Deploy.ps1' = "'deploy'"
+            'OSD-main/cloudscripts/Wipe.ps1'   = "'wipe'"
+            'OSD-main/other/Skip.ps1'          = "'skip'"
+        }
+        Mock -ModuleName ScriptHub Save-ScriptHubDownload {
+            $global:ScriptHubTestCalls.Add($Uri)
+            [System.IO.File]::Copy($global:ScriptHubTestZip, $OutFile, $true)
+            return $OutFile
+        }
+        $env:SCRIPTHUB_SETTINGS_DIR = Join-Path $TestDrive ('data-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        try {
+            foreach ($summary in @(
+                    (Start-ScriptHub -Owner 'contoso' -Repo 'OSD/cloudscripts' -Ref 'main' -Headless),
+                    (Start-ScriptHub -Owner 'contoso' -Repo 'OSD\cloudscripts\' -Ref 'main' -Headless),
+                    (Start-ScriptHub -Owner 'contoso' -Repo 'OSD' -Folder 'cloudscripts' -Ref 'main' -Headless))) {
+                $summary.ScriptCount | Should -Be 2
+                $summary.ContentRoot | Should -Match 'cloudscripts$'
+                $summary.Label | Should -Be 'contoso/OSD'
+            }
+            @($global:ScriptHubTestCalls) | Should -Contain 'https://github.com/contoso/OSD/archive/main.zip'
+            { Start-ScriptHub -Owner 'contoso' -Repo 'OSD/cloudscripts' -Path 'other' -Headless } | Should -Throw -ErrorId 'ScriptHub.InvalidArgument,Start-ScriptHub'
+            { Start-ScriptHub -Owner 'contoso' -Repo 'OSD/../x' -Headless } | Should -Throw -ErrorId 'ScriptHub.InvalidArgument,Start-ScriptHub'
+        }
+        finally { Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'Network shares' {
+    It 'converts a mapped drive path to its UNC path' {
+        InModuleScope ScriptHub {
+            ConvertTo-ScriptHubUncPath -Path 'Z:\it\scripts' -RemoteRoot '\\fs01\share' | Should -Be '\\fs01\share\it\scripts'
+            ConvertTo-ScriptHubUncPath -Path 'Z:\' -RemoteRoot '\\fs01\share\' | Should -Be '\\fs01\share\'
+            ConvertTo-ScriptHubUncPath -Path 'C:\Scripts' -RemoteRoot '' | Should -Be 'C:\Scripts'
+            ConvertTo-ScriptHubUncPath -Path '\\fs01\share\x' | Should -Be '\\fs01\share\x'
+            # A local fixed drive is left alone.
+            ConvertTo-ScriptHubUncPath -Path ($env:SystemDrive + '\Windows') | Should -Be ($env:SystemDrive + '\Windows')
+        }
+    }
+
+    It 'browses a UNC path' {
+        $fixtures = (Resolve-Path (Join-Path $PSScriptRoot 'fixtures\sample-scripts')).ProviderPath
+        $unc = '\\localhost\' + $fixtures.Substring(0, 1) + '$' + $fixtures.Substring(2)
+        if (-not (Test-Path -LiteralPath $unc)) { Set-ItResult -Skipped -Because 'the admin share \\localhost\C$ is not reachable'; return }
+        $summary = Start-ScriptHub -LocalPath $unc -Headless
+        $summary.ContentRoot | Should -Be $unc
+        $summary.ScriptCount | Should -BeGreaterThan 0
+        @($summary.ParseErrors).Count | Should -Be 0
+    }
 }
 
 Describe 'scripthub.json' {
