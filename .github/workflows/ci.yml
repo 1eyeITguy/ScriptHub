@@ -30,21 +30,21 @@ jobs:
       fail-fast: false
       matrix:
         shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Pester
-        shell: ${{ matrix.shell }}
         run: |
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
 
       - name: Pester
-        shell: ${{ matrix.shell }}
         run: ./build/Invoke-Tests.ps1 -CI
 
       - name: Headless smoke test
-        shell: ${{ matrix.shell }}
         run: |
           Import-Module ./src/ScriptHub/ScriptHub.psd1 -Force
           $summary = Start-ScriptHub -LocalPath ./tests/fixtures/sample-scripts -Headless
