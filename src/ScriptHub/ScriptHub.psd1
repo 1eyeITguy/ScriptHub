@@ -2,7 +2,7 @@
     RootModule           = 'ScriptHub.psm1'
 
     # Set by build/New-ScriptHubVersion.ps1 (YY.M.D.N). 0.0.0 means an unreleased development build.
-    ModuleVersion        = '26.12.26.2'
+    ModuleVersion        = '26.12.26.3'
 
     GUID                 = '37d8b268-b826-4679-9437-3688cdb0d4a8'
     Author               = 'Matthew Miles'

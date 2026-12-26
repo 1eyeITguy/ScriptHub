@@ -6,11 +6,15 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+## [26.12.26.3] - 2026-12-26
+
 ### Added
 
 - About window (toolbar info button or `F1`): version, author, links to the project, release notes, issues and
   license, and Copy details for bug reports. The version also shows next to the name in the toolbar.
-- Launcher template prints the ScriptHub version it downloads and the one it starts.
+- Launcher template: lean console output in the style of OSDCloud: a cyan heading and one line per step with a
+  green check mark, including the ScriptHub version it downloads and the one it starts. Same in 5.1 and 7; the
+  classic console (also OOBE) shows the check as a square-root sign, which its fonts have.
 
 ### Fixed
 
@@ -120,6 +124,7 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
   - Pester tests (run under both 5.1 and 7), PSScriptAnalyzer settings with 5.1 compatibility rules, and CI workflow.
   - `build/New-ScriptHubVersion.ps1` for date-based versions.
 
-[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.2...HEAD
+[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.3...HEAD
+[26.12.26.3]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.2...v26.12.26.3
 [26.12.26.2]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.1...v26.12.26.2
 [26.12.26.1]: https://github.com/1eyeITguy/ScriptHub/releases/tag/v26.12.26.1

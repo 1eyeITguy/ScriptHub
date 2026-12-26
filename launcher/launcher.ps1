@@ -1,4 +1,4 @@
-# ScriptHub launcher template - launcher version 26.12.26.2
+# ScriptHub launcher template - launcher version 26.12.26.3
 #
 # Copy this file into your own repo, fill in the four values below, and point a short URL at the raw file:
 #     iex (irm https://scripts.example.com)
@@ -11,7 +11,7 @@
     $Owner  = 'your-github-user'    # owner of the scripts repo
     $Repo   = 'my-scripts'          # the scripts repo
     $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
-    $HubVer = 'v26.12.26.2'         # pinned ScriptHub release tag (YY.M.D.N), or '' for the newest release
+    $HubVer = 'v26.12.26.3'         # pinned ScriptHub release tag (YY.M.D.N), or '' for the newest release
     $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
 
     $HubRepo = '1eyeITguy/ScriptHub'
@@ -21,7 +21,25 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch { Write-Verbose 'Execution policy is set by Group Policy.' }
 
-    Write-Information -MessageData ('ScriptHub {0} - {1}/{2}' -f $(if ($HubVer) { $HubVer } else { 'latest' }), $Owner, $Repo) -InformationAction Continue
+    # Console output: a cyan heading, then one line per step with a green check mark. Same in 5.1 and 7.
+    # Windows Terminal and VS Code fonts have the check mark (U+2713); the classic console (also OOBE, Shift+F10)
+    # gets the square-root sign (U+221A), which Consolas, Lucida Console and the raster font all have.
+    $mark = [string][char]0x221A
+    if ($env:WT_SESSION -or $env:TERM_PROGRAM -eq 'vscode') { $mark = [string][char]0x2713 }
+    function Write-Line {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive launcher: coloured console output.')]
+        param([string]$Prefix, [string]$Text, [ConsoleColor]$Color, [switch]$All)
+        if ($Prefix) { Write-Host $Prefix -ForegroundColor $Color -NoNewline }
+        if ($All) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
+    }
+    function Write-Heading ([string]$Text) { Write-Line -Text $Text -Color Cyan -All }
+    function Write-Step ([string]$Text) { Write-Line -Prefix ('  {0} ' -f $mark) -Text $Text -Color Green }
+    function Write-Busy ([string]$Text) { Write-Line -Text ('  ... ' + $Text) -Color DarkGray -All }
+    function Write-Problem ([string]$Text) { Write-Line -Prefix '  ! ' -Text $Text -Color Yellow -All }
+
+    $target = $Owner + '/' + $Repo
+    if ($Path) { $target += '/' + $Path }
+    Write-Heading ('Starting ScriptHub - {0}' -f $target)
 
     # Where the module is kept between runs (used when GitHub can't be reached).
     $dataRoot = $null
@@ -50,9 +68,9 @@
             $latest = @($releases | Where-Object { -not $_.draft }) | Select-Object -First 1
             if (-not $latest -or [string]$latest.tag_name -notmatch '^[A-Za-z0-9._-]+$') { throw 'No ScriptHub release found.' }
             $HubVer = [string]$latest.tag_name
-            Write-Verbose "Newest ScriptHub release: $HubVer"
+            Write-Step ('Newest ScriptHub release: {0}' -f $HubVer)
         }
-        Write-Information -MessageData ('Downloading ScriptHub {0}' -f $HubVer) -InformationAction Continue
+        Write-Busy ('Downloading ScriptHub {0}' -f $HubVer)
         Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/{0}/archive/refs/tags/{1}.zip' -f $HubRepo, $HubVer) -OutFile $zip -UserAgent 'ScriptHub-launcher'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $work)   # .NET 4.6.2+ rejects paths outside $work
@@ -66,11 +84,12 @@
             Copy-Item -LiteralPath $manifest.Directory.FullName -Destination $moduleHome -Recurse
             $saved = $true
         }
+        Write-Step ('ScriptHub {0} downloaded' -f $HubVer)
     }
     catch {
-        Write-Warning ('ScriptHub could not be downloaded from GitHub: {0}' -f $_.Exception.Message)
+        Write-Problem ('ScriptHub could not be downloaded from GitHub: {0}' -f $_.Exception.Message)
         if (Test-Path -LiteralPath (Join-Path $moduleHome 'ScriptHub.psd1')) {
-            Write-Warning ('Using the copy saved earlier in {0}.' -f $moduleHome)
+            Write-Problem ('Using the copy saved earlier in {0}' -f $moduleHome)
         }
         else {
             throw 'ScriptHub is not available offline yet. Connect to the internet (in OOBE: join a Wi-Fi network) and run this again.'
@@ -84,7 +103,8 @@
     $module = Join-Path $moduleHome 'ScriptHub.psd1'
     if ($manifest -and -not $saved) { $module = $manifest.FullName }   # downloaded, but the saved copy could not be replaced
     $loaded = Import-Module $module -Force -PassThru | Select-Object -First 1
-    Write-Information -MessageData ('Starting ScriptHub {0} (close the window to return here)' -f $loaded.Version) -InformationAction Continue
+    Write-Step ('ScriptHub {0} loaded' -f $loaded.Version)
+    Write-Busy 'Opening the ScriptHub window (close it to return here)'
 
     $arguments = @{ Owner = $Owner; Repo = $Repo }
     if ($Path) { $arguments['Path'] = $Path }
