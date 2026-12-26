@@ -10,9 +10,6 @@ iex (irm https://scripts.example.com)
 This works on Windows PowerShell 5.1 and PowerShell 7, needs no admin rights, installs nothing permanently, and
 works in Windows OOBE (press Shift+F10 during setup, type `powershell`, then the line above).
 
-> ScriptHub has no published release yet. Launchers need one (they download a release tag), so until the first
-> release, run ScriptHub from a clone (see the README).
-
 ## 1. Copy the template
 
 Copy [`launcher/launcher.ps1`](../launcher/launcher.ps1) into your own repo (for example as `launcher.ps1` at the
@@ -22,7 +19,7 @@ root of your scripts repo) and set the values at the top:
 $Owner  = 'contoso'        # owner of the scripts repo
 $Repo   = 'it-scripts'     # the scripts repo
 $Path   = 'scripts'        # folder to browse ('' = repo root, or what scripthub.json says)
-$HubVer = 'v26.12.24.1'    # the ScriptHub release to use
+$HubVer = 'v26.12.26.1'    # the ScriptHub release to use
 $Ref    = ''               # optional: a tag or commit SHA of YOUR repo to pin to
 ```
 
@@ -81,7 +78,7 @@ The generic bootstrap in this repo takes parameters, so you can run any repo ad 
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts
 ```
 
-Add `-HubVer v26.12.24.1` to pick a release (default: the newest one), and any `Start-ScriptHub` parameter
+Add `-HubVer v26.12.26.1` to pick a release (default: the newest one), and any `Start-ScriptHub` parameter
 (`-Path`, `-Ref`, `-Theme`, ...). Plain `iex (irm ...)` can't pass parameters; the scriptblock form can.
 
 ## Private repos

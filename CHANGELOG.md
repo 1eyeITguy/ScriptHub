@@ -6,6 +6,8 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+## [26.12.26.1] - 2026-12-26
+
 ### Added
 
 - PowerShell 7 indicator: the Run bar shows the installed version or "PowerShell 7 (not installed)" (tooltip
@@ -90,3 +92,6 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
   - Automatic STA runspace when the host thread isn't STA.
   - Pester tests (run under both 5.1 and 7), PSScriptAnalyzer settings with 5.1 compatibility rules, and CI workflow.
   - `build/New-ScriptHubVersion.ps1` for date-based versions.
+
+[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.1...HEAD
+[26.12.26.1]: https://github.com/1eyeITguy/ScriptHub/releases/tag/v26.12.26.1

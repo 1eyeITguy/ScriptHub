@@ -12,8 +12,8 @@ It runs on **Windows PowerShell 5.1 and PowerShell 7 with the same features**. S
 because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
 > **Alpha.** This build browses a **GitHub repo or a local folder**, shows files with syntax highlighting and
-> a Markdown preview, and runs scripts (with a parameter form). There is no published release yet, so for now
-> run it from a clone (below). Favorites/recent, edit mode and the PowerShell Gallery package come later
+> a Markdown preview, and runs scripts (with a parameter form). Start it with no install through a launcher or
+> the bootstrap (below), or from a clone. Favorites/recent, edit mode and the PowerShell Gallery package come later
 > (see [the spec](docs/design/SPEC.md)).
 
 ## Requirements
@@ -42,7 +42,7 @@ Start-ScriptHub -LocalPath \\fileserver\it\scripts                # network shar
 If the execution policy blocks the import (Restricted is the default on clean installs), run
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` first. It only affects that session.
 
-Once releases are published, ScriptHub can also start with no install at all:
+ScriptHub can also start with no install at all (it downloads a [release](https://github.com/1eyeITguy/ScriptHub/releases)):
 
 - your own one-line launcher, `iex (irm https://scripts.example.com)`: see [docs/launchers.md](docs/launchers.md)
 - the generic bootstrap:
