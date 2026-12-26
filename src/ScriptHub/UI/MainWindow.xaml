@@ -239,9 +239,9 @@
                                     <TextBlock Text="Run in" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Border Background="{DynamicResource Brush.Segment}" CornerRadius="4" Padding="2">
                                         <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="RbShellPwsh" Style="{DynamicResource SegmentButton}" GroupName="RunShell"
+                                            <RadioButton x:Name="RbShellPwsh" Style="{DynamicResource SegmentButton}" GroupName="RunShell" ToolTipService.ShowOnDisabled="True"
                                                          Content="PowerShell 7" AutomationProperties.Name="Run in PowerShell 7"/>
-                                            <RadioButton x:Name="RbShellWinPS" Style="{DynamicResource SegmentButton}" GroupName="RunShell"
+                                            <RadioButton x:Name="RbShellWinPS" Style="{DynamicResource SegmentButton}" GroupName="RunShell" ToolTipService.ShowOnDisabled="True"
                                                          Content="Windows PowerShell 5.1" AutomationProperties.Name="Run in Windows PowerShell 5.1"/>
                                         </StackPanel>
                                     </Border>
@@ -331,6 +331,10 @@
                 <TextBlock x:Name="TxtStatusVersion"/>
                 <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
                 <TextBlock x:Name="TxtStatusShell"/>
+                <StackPanel x:Name="StatusPwsh" Orientation="Horizontal" Visibility="Collapsed" Background="Transparent">
+                    <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
+                    <TextBlock x:Name="TxtStatusPwsh"/>
+                </StackPanel>
                 <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
                 <TextBlock x:Name="TxtStatusElevated"/>
                 <StackPanel x:Name="StatusIntegrity" Orientation="Horizontal" Visibility="Collapsed">

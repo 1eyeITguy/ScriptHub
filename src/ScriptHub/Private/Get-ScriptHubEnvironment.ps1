@@ -20,9 +20,10 @@ function Get-ScriptHubEnvironment {
         'Windows PowerShell {0}.{1}' -f $version.Major, $version.Minor
     }
 
+    $pwsh = Find-ScriptHubPwsh
     $pwshPath = $null
-    $pwshCommand = Get-Command -Name 'pwsh.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($pwshCommand) { $pwshPath = $pwshCommand.Source }
+    $pwshVersion = $null
+    if ($pwsh) { $pwshPath = $pwsh.Path; $pwshVersion = $pwsh.Version }
 
     return [pscustomobject]@{
         PSEdition  = $edition
@@ -31,8 +32,73 @@ function Get-ScriptHubEnvironment {
         IsElevated = ($isAdmin -or $isSystem)
         IsSystem   = $isSystem
         UserName   = $identity.Name
-        PwshPath   = $pwshPath
+        PwshPath    = $pwshPath
+        PwshVersion = $pwshVersion
     }
+}
+
+$script:PwshInstallHint = 'Install it with: winget install --id Microsoft.PowerShell (or from https://aka.ms/powershell).'
+
+function Find-ScriptHubPwsh {
+    # PowerShell 7 (pwsh.exe) for the Run bar: @{ Path; Version } or $null. Looks at the current process,
+    # PATH, the default install folders and the Microsoft Store alias. Version is $null when it can't be read
+    # (the Store alias is a 0-byte link).
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param()
+
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($PSVersionTable.ContainsKey('PSEdition') -and $PSVersionTable.PSEdition -eq 'Core') {
+        try {
+            $self = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+            if ([System.IO.Path]::GetFileName($self) -eq 'pwsh.exe') { $candidates.Add($self) }
+        }
+        catch { $null = $_ }
+    }
+    foreach ($command in @(Get-Command -Name 'pwsh.exe' -CommandType Application -ErrorAction SilentlyContinue)) {
+        if ($command.Source) { $candidates.Add($command.Source) }
+    }
+    foreach ($programFiles in @($env:ProgramW6432, $env:ProgramFiles)) {
+        if (-not $programFiles) { continue }
+        foreach ($folder in @('PowerShell\7', 'PowerShell\7-preview')) {
+            $candidates.Add((Join-Path -Path (Join-Path -Path $programFiles -ChildPath $folder) -ChildPath 'pwsh.exe'))
+        }
+    }
+    if ($env:LOCALAPPDATA) { $candidates.Add((Join-Path -Path $env:LOCALAPPDATA -ChildPath 'Microsoft\WindowsApps\pwsh.exe')) }
+
+    foreach ($candidate in $candidates) {
+        if (-not [System.IO.File]::Exists($candidate)) { continue }
+        $version = $null
+        try {
+            $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($candidate)
+            if ([string]$info.ProductVersion -match '^(\d+\.\d+(\.\d+)?)') { $version = [version]$Matches[1] }
+        }
+        catch { $version = $null }
+        if ($null -ne $version -and $version.Major -lt 7) { continue }
+        return [pscustomobject]@{ Path = $candidate; Version = $version }
+    }
+    return $null
+}
+
+function Get-ScriptHubPwshTooltip {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][pscustomobject]$Environment)
+
+    if (-not $Environment.PwshPath) { return ('PowerShell 7 is not installed. ' + $script:PwshInstallHint) }
+    if ($Environment.PwshVersion) { return ('PowerShell {0} - {1}' -f $Environment.PwshVersion, $Environment.PwshPath) }
+    return $Environment.PwshPath
+}
+
+function Get-ScriptHubPwshLabel {
+    # 'PowerShell 7.6' / 'PowerShell 7' / 'PowerShell 7 (not installed)' for the Run bar.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][pscustomobject]$Environment)
+
+    if (-not $Environment.PwshPath) { return 'PowerShell 7 (not installed)' }
+    if ($Environment.PwshVersion) { return ('PowerShell {0}.{1}' -f $Environment.PwshVersion.Major, $Environment.PwshVersion.Minor) }
+    return 'PowerShell 7'
 }
 
 function Get-ScriptHubVersionLabel {

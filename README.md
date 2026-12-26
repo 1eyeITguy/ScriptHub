@@ -138,8 +138,11 @@ Select a `.ps1` and press **Run** (or `Ctrl+Enter`). The script runs in a **new,
 stays open, so you can read the output.
 
 - **Run in**: PowerShell 7 or Windows PowerShell 5.1. PowerShell 7 is preselected when installed, unless the
-  script asks for 5.1. Your last choice is remembered. The PowerShell 7 option is disabled when `pwsh.exe` isn't
-  installed.
+  script asks for 5.1. Your last choice is remembered. The option shows the installed version (e.g. "PowerShell
+  7.6"), or "PowerShell 7 (not installed)" greyed out, with the install command in its tooltip. When ScriptHub
+  itself runs in 5.1, the status bar also says whether PowerShell 7 is available. A shell the script can't run in
+  (`#Requires -Version 7`, `#Requires -PSEdition Core` or `Desktop`) is disabled, and if PowerShell 7 is missing
+  or older than the script requires, Run is disabled with the reason.
 - **Run elevated** (on by default) starts it with a UAC prompt. Cancelling the prompt just shows "Run cancelled".
   When ScriptHub itself is elevated or running as SYSTEM, scripts inherit that and no UAC prompt appears.
 - A **confirmation dialog** shows the script, source, shell, elevation, SHA256 and the parameter values before

@@ -212,6 +212,29 @@ function Set-ScriptHubRunStatus {
     else { $ui.BtnRun.ToolTip = 'Select a .ps1 script to run it' }
 }
 
+function Sync-ScriptHubPwshDisplay {
+    # Whether PowerShell 7 is available: Run bar label/tooltip, and (when ScriptHub itself runs in 5.1) the status bar.
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    $environment = $ui.Environment
+    $ui.RbShellPwsh.Content = Get-ScriptHubPwshLabel -Environment $environment
+    $ui.RbShellPwsh.ToolTip = Get-ScriptHubPwshTooltip -Environment $environment
+    $ui.RbShellPwsh.IsEnabled = -not [string]::IsNullOrEmpty($environment.PwshPath)
+
+    if ($environment.PSEdition -eq 'Core') { $ui.StatusPwsh.Visibility = [System.Windows.Visibility]::Collapsed; return }
+    if ($environment.PwshPath) {
+        $ui.TxtStatusPwsh.Text = $(if ($environment.PwshVersion) { 'PowerShell {0} available' -f $environment.PwshVersion } else { 'PowerShell 7 available' })
+    }
+    else {
+        # Warning sign (U+26A0); the status bar is blue, so a warning color would be unreadable.
+        $ui.TxtStatusPwsh.Text = ([string][char]0x26A0) + ' PowerShell 7 not installed'
+    }
+    $ui.StatusPwsh.ToolTip = Get-ScriptHubPwshTooltip -Environment $environment
+    $ui.StatusPwsh.Visibility = [System.Windows.Visibility]::Visible
+}
+
 function Sync-ScriptHubRunPanel {
     # Called (deferred) after a file is selected: header badges/synopsis, Run bar defaults, parameter form.
     [CmdletBinding()]
@@ -259,10 +282,15 @@ function Sync-ScriptHubRunPanel {
     $defaults = Get-ScriptHubRunDefault -Metadata $meta -Environment $ui.Environment -RememberedShell ([string]$ui.Settings.RunShell) `
         -RepoShell $repoShell -RepoElevate $repoElevate
     $ui.RunDefaults = $defaults
+    if (-not $ui.RunBlock -and $defaults.ShellBlock) { $ui.RunBlock = $defaults.ShellBlock }
     $ui.SuppressRunEvents = $true
     try {
-        $ui.RbShellPwsh.IsEnabled = $defaults.PwshAvailable
-        $ui.RbShellPwsh.ToolTip = $(if ($defaults.PwshAvailable) { $ui.Environment.PwshPath } else { 'PowerShell 7 (pwsh.exe) is not installed' })
+        # A shell the script can't run in (#Requires) is disabled for this script.
+        $ui.RbShellPwsh.IsEnabled = ($defaults.PwshAvailable -and -not $defaults.NeedsDesktop)
+        $ui.RbShellWinPS.IsEnabled = (-not $defaults.NeedsPwsh)
+        $ui.RbShellWinPS.ToolTip = $(if ($defaults.NeedsPwsh) { 'This script requires PowerShell 7 (#Requires).' } else { Get-ScriptHubShellPath -Shell 'powershell' -Environment $ui.Environment })
+        $ui.RbShellPwsh.ToolTip = Get-ScriptHubPwshTooltip -Environment $ui.Environment
+        if ($defaults.PwshAvailable -and $defaults.NeedsDesktop) { $ui.RbShellPwsh.ToolTip = 'This script requires Windows PowerShell 5.1 (#Requires -PSEdition Desktop).' }
         $ui.RbShellPwsh.IsChecked = ($defaults.Shell -eq 'pwsh')
         $ui.RbShellWinPS.IsChecked = ($defaults.Shell -eq 'powershell')
         $ui.ChkElevated.IsChecked = $defaults.Elevate
@@ -617,6 +645,8 @@ function Invoke-ScriptHubRunCommand {
     # Policy and integrity are checked again here: the file could have changed since it was displayed.
     $integrity = Get-ScriptHubIntegrity -HashInfo $source.Hashes -FullPath $node.FullPath
     $block = Get-ScriptHubRunBlock -Source $source -Integrity $integrity
+    if (-not $block -and $ui.RunDefaults.ShellBlock) { $block = $ui.RunDefaults.ShellBlock }
+    if (-not $block -and $ui.RunDefaults.NeedsPwsh -and $shell -ne 'pwsh') { $block = 'This script requires PowerShell 7.' }
     if ($block) {
         $null = [System.Windows.MessageBox]::Show($ui.Window, $block, 'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
         return

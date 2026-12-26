@@ -8,6 +8,10 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ### Added
 
+- PowerShell 7 indicator: the Run bar shows the installed version or "PowerShell 7 (not installed)" (tooltip
+  with the winget command), and the status bar shows it when ScriptHub runs in 5.1. pwsh is also found in the
+  default install folders and the Store alias, not only on PATH. Scripts that `#Requires` PowerShell 7 (or a
+  newer version than installed) can't be run in 5.1 by mistake; Desktop-only scripts can't be run in 7.
 - `-Repo repo/folder` shortcut and `-Folder` alias for `-Path`. Network shares work with `-LocalPath`, and mapped
   network drives are converted to UNC paths so elevated runs can reach them.
 - Phase 4 GitHub source (Alpha):

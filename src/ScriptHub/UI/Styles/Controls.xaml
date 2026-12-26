@@ -369,6 +369,10 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.SegmentChecked}"/>
                             <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}"/>
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

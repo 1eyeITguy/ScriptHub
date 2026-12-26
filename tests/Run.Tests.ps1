@@ -15,8 +15,8 @@ BeforeAll {
         (Get-Info -Text $Text).Parameters | Where-Object { $_.Name -eq $Name }
     }
     function New-FakeEnvironment {
-        param([string]$PwshPath = 'C:\Program Files\PowerShell\7\pwsh.exe', [bool]$IsElevated = $false, [bool]$IsSystem = $false)
-        [pscustomobject]@{ PwshPath = $PwshPath; IsElevated = $IsElevated; IsSystem = $IsSystem; UserName = 'TEST\user' }
+        param([string]$PwshPath = 'C:\Program Files\PowerShell\7\pwsh.exe', [bool]$IsElevated = $false, [bool]$IsSystem = $false, [version]$PwshVersion)
+        [pscustomobject]@{ PwshPath = $PwshPath; PwshVersion = $PwshVersion; IsElevated = $IsElevated; IsSystem = $IsSystem; UserName = 'TEST\user' }
     }
     function Get-RunParameter {
         param([string]$Text, [hashtable]$Values, [string]$Set)
@@ -231,6 +231,54 @@ Describe 'Get-ScriptHubRunDefault' {
         $default = Get-Default -Text "#Requires -Version 7.0`n'x'" -Environment (New-FakeEnvironment -PwshPath '')
         $default.Shell | Should -Be 'powershell'
         $default.Note | Should -Match 'PowerShell 7'
+    }
+
+    It 'blocks Run when a script requires PowerShell 7 and it is missing or too old' {
+        $missing = Get-Default -Text "#Requires -Version 7.0`n'x'" -Environment (New-FakeEnvironment -PwshPath '')
+        $missing.ShellBlock | Should -Match 'requires PowerShell 7, which is not installed.*winget install'
+        $missing.NeedsPwsh | Should -BeTrue
+
+        $core = Get-Default -Text "#Requires -PSEdition Core`n'x'" -Environment (New-FakeEnvironment -PwshPath '')
+        $core.ShellBlock | Should -Match 'not installed'
+
+        $old = Get-Default -Text "#Requires -Version 7.4`n'x'" -Environment (New-FakeEnvironment -PwshVersion '7.2.1')
+        $old.ShellBlock | Should -Match 'requires PowerShell 7.4, but 7.2.1 is installed'
+
+        # 7.6 and 7.6.0 are the same version.
+        (Get-Default -Text "#Requires -Version 7.6.0`n'x'" -Environment (New-FakeEnvironment -PwshVersion '7.6')).ShellBlock | Should -Be ''
+        # Unknown version (Store alias): not blocked.
+        (Get-Default -Text "#Requires -Version 7.4`n'x'" -Environment (New-FakeEnvironment)).ShellBlock | Should -Be ''
+        # A 'scripthub: shell=pwsh' preference is not a requirement.
+        $preference = Get-Default -Text "# scripthub: shell=pwsh`n'x'" -Environment (New-FakeEnvironment -PwshPath '')
+        $preference.ShellBlock | Should -Be ''
+        $preference.Note | Should -Match 'winget'
+    }
+
+    It 'marks Desktop-only scripts' {
+        $desktop = Get-Default -Text "#Requires -PSEdition Desktop`n'x'" -Environment (New-FakeEnvironment)
+        $desktop.NeedsDesktop | Should -BeTrue
+        $desktop.NeedsPwsh | Should -BeFalse
+        $desktop.Shell | Should -Be 'powershell'
+        (Get-Default -Text "'x'" -Environment (New-FakeEnvironment)).NeedsDesktop | Should -BeFalse
+    }
+
+    It 'labels the PowerShell 7 option with its version, or as not installed' {
+        InModuleScope ScriptHub {
+            Get-ScriptHubPwshLabel -Environment ([pscustomobject]@{ PwshPath = 'C:\p\pwsh.exe'; PwshVersion = [version]'7.6.10' }) | Should -Be 'PowerShell 7.6'
+            Get-ScriptHubPwshLabel -Environment ([pscustomobject]@{ PwshPath = 'C:\p\pwsh.exe'; PwshVersion = $null }) | Should -Be 'PowerShell 7'
+            Get-ScriptHubPwshLabel -Environment ([pscustomobject]@{ PwshPath = $null; PwshVersion = $null }) | Should -Be 'PowerShell 7 (not installed)'
+            Get-ScriptHubPwshTooltip -Environment ([pscustomobject]@{ PwshPath = $null; PwshVersion = $null }) | Should -Match 'winget install --id Microsoft.PowerShell'
+        }
+    }
+
+    It 'finds pwsh.exe and reads its version' {
+        $expected = Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $expected) { Set-ItResult -Skipped -Because 'PowerShell 7 is not installed'; return }
+        $found = InModuleScope ScriptHub { Find-ScriptHubPwsh }
+        $found.Path | Should -Not -BeNullOrEmpty
+        [System.IO.File]::Exists($found.Path) | Should -BeTrue
+        if ($found.Version) { $found.Version.Major | Should -BeGreaterOrEqual 7 }
+        (InModuleScope ScriptHub { Get-ScriptHubEnvironment }).PwshPath | Should -Be $found.Path
     }
 
     It 'follows the script for elevation' {

@@ -57,7 +57,7 @@ function Show-ScriptHubWindow {
         'MetaRow', 'PnlBadges', 'TxtSynopsis', 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated',
         'TxtRunStatus', 'ParamHost', 'BtnParamToggle', 'TxtParamChevron', 'TxtParamHeader', 'ParamSetHost', 'CmbParamSet',
         'ParamScroll', 'GridParams',
-        'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'TxtStatusElevated',
+        'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'StatusPwsh', 'TxtStatusPwsh', 'TxtStatusElevated',
         'Banner', 'TxtBanner', 'BtnBannerRetry', 'BtnBannerClose',
         'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes', 'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity'
     )
@@ -73,6 +73,7 @@ function Show-ScriptHubWindow {
     Sync-ScriptHubSourceDisplay
     $ui.TxtStatusVersion.Text = Get-ScriptHubVersionLabel
     $ui.TxtStatusShell.Text = $ui.Environment.ShellLabel
+    Sync-ScriptHubPwshDisplay
     $elevatedText = if ($ui.Environment.IsSystem) { 'SYSTEM' } elseif ($ui.Environment.IsElevated) { 'Yes' } else { 'No' }
     $ui.TxtStatusElevated.Text = 'Elevated: ' + $elevatedText
     Sync-ScriptHubTreeView

@@ -82,7 +82,7 @@ function Get-ScriptHubRunDefault {
         if ($pwshAvailable) { $shell = 'pwsh' }
         else {
             $shell = 'powershell'
-            $note = $(if ($Metadata.PreferredShell) { 'This script asks for PowerShell 7, which is not installed.' } else { '' })
+            $note = $(if ($Metadata.PreferredShell) { 'This script asks for PowerShell 7, which is not installed. ' + $script:PwshInstallHint } else { '' })
         }
     }
     elseif ($RememberedShell -eq 'powershell') { $shell = 'powershell' }
@@ -95,13 +95,41 @@ function Get-ScriptHubRunDefault {
     $locked = [bool]$Environment.IsElevated
     if ($locked) { $elevate = $true }
 
+    # #Requires -Version 7 / -PSEdition Core can't run in 5.1, so Run is blocked rather than failing in the new window.
+    $shellBlock = ''
+    $required = $Metadata.RequiredVersion
+    $editions = @($Metadata.RequiredEditions)
+    $needsPwsh = (($null -ne $required -and $required.Major -ge 6) -or ($editions -contains 'Core' -and $editions -notcontains 'Desktop'))
+    $needsDesktop = (($editions -contains 'Desktop') -and ($editions -notcontains 'Core'))
+    if ($needsPwsh) {
+        if (-not $pwshAvailable) {
+            $shellBlock = 'This script requires PowerShell 7, which is not installed. ' + $script:PwshInstallHint
+        }
+        elseif ($null -ne $required -and $null -ne $Environment.PwshVersion -and
+            (ConvertTo-ScriptHubComparableVersion $Environment.PwshVersion) -lt (ConvertTo-ScriptHubComparableVersion $required)) {
+            $shellBlock = 'This script requires PowerShell {0}, but {1} is installed. Update it with: winget upgrade --id Microsoft.PowerShell' -f $required, $Environment.PwshVersion
+        }
+    }
+
     return [pscustomobject]@{
         Shell           = $shell
         PwshAvailable   = $pwshAvailable
         Elevate         = $elevate
         ElevationLocked = $locked
         Note            = $note
+        ShellBlock      = $shellBlock
+        NeedsPwsh       = $needsPwsh
+        NeedsDesktop    = $needsDesktop
     }
+}
+
+function ConvertTo-ScriptHubComparableVersion {
+    # [version]'7.6' sorts before '7.6.0'; fill missing parts with 0 so they compare equal.
+    [CmdletBinding()]
+    [OutputType([version])]
+    param([Parameter(Mandatory = $true, Position = 0)][version]$Version)
+
+    return New-Object System.Version -ArgumentList $Version.Major, $Version.Minor, ([math]::Max($Version.Build, 0)), ([math]::Max($Version.Revision, 0))
 }
 
 function ConvertTo-ScriptHubParameterValue {

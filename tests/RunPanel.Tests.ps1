@@ -24,7 +24,7 @@ Describe 'Run UI (WPF)' {
             'BtnParamToggle', 'TxtParamChevron', 'TxtParamHeader', 'ParamSetHost', 'CmbParamSet', 'ParamScroll', 'GridParams',
             'MetaRow', 'PnlBadges', 'TxtSynopsis',
             'Banner', 'TxtBanner', 'BtnBannerRetry', 'BtnBannerClose', 'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes',
-            'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity'
+            'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity', 'StatusPwsh', 'TxtStatusPwsh'
             @($names | Where-Object { $null -eq $window.FindName($_) })
             foreach ($key in 'BadgePill', 'FormTextBox', 'Brush.Badge.Admin', 'Brush.Error', 'Brush.Popup', 'Brush.RunBar',
                 'Brush.Badge.Verified', 'Brush.Badge.Mismatch', 'Brush.Badge.Unlisted') {
