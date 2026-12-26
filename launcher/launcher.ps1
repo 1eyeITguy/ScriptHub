@@ -11,7 +11,7 @@
     $Owner  = 'your-github-user'    # owner of the scripts repo
     $Repo   = 'my-scripts'          # the scripts repo
     $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
-    $HubVer = 'v26.12.26.1'         # pinned ScriptHub release tag (YY.M.D.N); bump it to roll out a new ScriptHub
+    $HubVer = 'v26.12.26.1'         # pinned ScriptHub release tag (YY.M.D.N), or '' for the newest release
     $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
 
     $HubRepo = '1eyeITguy/ScriptHub'
@@ -21,7 +21,7 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch { Write-Verbose 'Execution policy is set by Group Policy.' }
 
-    Write-Information -MessageData ('ScriptHub {0} - {1}/{2}' -f $HubVer, $Owner, $Repo) -InformationAction Continue
+    Write-Information -MessageData ('ScriptHub {0} - {1}/{2}' -f $(if ($HubVer) { $HubVer } else { 'latest' }), $Owner, $Repo) -InformationAction Continue
 
     # Where the module is kept between runs (used when GitHub can't be reached).
     $dataRoot = $null
@@ -44,6 +44,14 @@
     $manifest = $null
     $saved = $false
     try {
+        # Blank $HubVer = the newest release (pre-releases included while ScriptHub is Alpha/Beta).
+        if (-not $HubVer) {
+            $releases = Invoke-RestMethod -UseBasicParsing -Uri ('https://api.github.com/repos/{0}/releases?per_page=10' -f $HubRepo) -UserAgent 'ScriptHub-launcher'
+            $latest = @($releases | Where-Object { -not $_.draft }) | Select-Object -First 1
+            if (-not $latest -or [string]$latest.tag_name -notmatch '^[A-Za-z0-9._-]+$') { throw 'No ScriptHub release found.' }
+            $HubVer = [string]$latest.tag_name
+            Write-Verbose "Newest ScriptHub release: $HubVer"
+        }
         Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/{0}/archive/refs/tags/{1}.zip' -f $HubRepo, $HubVer) -OutFile $zip -UserAgent 'ScriptHub-launcher'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $work)   # .NET 4.6.2+ rejects paths outside $work

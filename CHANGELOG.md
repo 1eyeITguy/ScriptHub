@@ -6,6 +6,10 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ## [Unreleased]
 
+### Added
+
+- Launcher template: a blank `$HubVer` means "the newest ScriptHub release".
+
 ## [26.12.26.1] - 2026-12-26
 
 ### Added

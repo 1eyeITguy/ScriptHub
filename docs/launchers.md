@@ -57,6 +57,10 @@ iex (irm https://scripts.example.com)
 - **`$HubVer`** pins the ScriptHub release. Everyone gets exactly that version until you change it. To roll out a
   new ScriptHub, read its CHANGELOG, try it (`$HubVer = 'v...'` in a copy), then commit the new value. ScriptHub
   shows an "update available" notice when a newer release exists, telling you to bump `$HubVer`.
+  Leave it blank (`$HubVer = ''`) to always get the newest release (pre-releases included while ScriptHub is in
+  Alpha/Beta). That's convenient, but every new release then reaches every machine the next time it starts,
+  untested. It also makes one extra GitHub API call per launch (60 per hour per public IP without a token). If that
+  call fails, the copy saved on that machine is used.
 - **`$Ref`** pins your scripts repo to a tag or commit. Without it, users get the default branch as it is at
   launch. Pinning means a bad push doesn't reach every machine at once; with `scripthub.json`
   `"integrity": { "requirePinnedRef": true }` ScriptHub refuses to run scripts from a branch at all.
@@ -97,7 +101,7 @@ Don't put tokens in a launcher: the launcher is public text.
 Anyone who can push to the repo a launcher points at can run code, as admin, on every machine that uses it.
 
 - Protect the default branch (required reviews) in the scripts repo and in the repo that hosts the launcher.
-- Pin `$HubVer` (always) and `$Ref` (recommended) to tags or commit SHAs.
+- Pin `$HubVer` (recommended over blank) and `$Ref` (recommended) to tags or commit SHAs.
 - Consider `scripthub.hashes.json` (see [scripthub-json.md](scripthub-json.md#integrity)) and a CI check that
   keeps it current.
 - Serve the launcher over HTTPS only.
