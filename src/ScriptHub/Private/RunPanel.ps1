@@ -8,6 +8,29 @@ $script:BadgeBrush = @{
     reboot   = 'Brush.Badge.Reboot'
     readonly = 'Brush.Badge.ReadOnly'
     tag      = 'Brush.Badge.Tag'
+    verified = 'Brush.Badge.Verified'
+    mismatch = 'Brush.Badge.Mismatch'
+    unlisted = 'Brush.Badge.Unlisted'
+}
+
+function Get-ScriptHubIntegrityBadge {
+    # Header pill for the hash check, or $null when the repo has no scripthub.hashes.json.
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([AllowNull()][pscustomobject]$Integrity)
+
+    if ($null -eq $Integrity) { return $null }
+    if ($Integrity.Status -eq 'Verified') {
+        return [pscustomobject]@{ Name = 'Verified'; Kind = 'verified'; Glyph = [string][char]0xE73E; Tooltip = 'Matches the SHA256 in scripthub.hashes.json.' }
+    }
+    if ($Integrity.Status -eq 'Mismatch') {
+        return [pscustomobject]@{ Name = 'Hash mismatch'; Kind = 'mismatch'; Glyph = [string][char]0xE7BA
+            Tooltip = ('This file does not match scripthub.hashes.json.{0}Expected {1}{0}Actual   {2}' -f "`n", $Integrity.Expected, $Integrity.Actual) }
+    }
+    if ($Integrity.Status -eq 'NotListed') {
+        return [pscustomobject]@{ Name = 'Not listed'; Kind = 'unlisted'; Glyph = ''; Tooltip = 'This file is not listed in scripthub.hashes.json.' }
+    }
+    return $null
 }
 
 # ---------------------------------------------------------------- metadata cache + tree badges
@@ -158,6 +181,9 @@ function Clear-ScriptHubRunPanel {
     $ui = $script:UI
     $ui.CurrentMeta = $null
     $ui.RunDefaults = $null
+    $ui.CurrentIntegrity = $null
+    $ui.RunBlock = ''
+    $ui.StatusIntegrity.Visibility = [System.Windows.Visibility]::Collapsed
     $ui.MetaRow.Visibility = [System.Windows.Visibility]::Collapsed
     $ui.PnlBadges.Children.Clear()
     $ui.TxtSynopsis.Text = ''
@@ -203,19 +229,35 @@ function Sync-ScriptHubRunPanel {
     $ui.CurrentMeta = $meta
     Sync-ScriptHubTreeBadge -Node $current.Node -Metadata $meta
 
+    # Integrity (scripthub.hashes.json) and repo policy (scripthub.json "integrity")
+    $integrity = Get-ScriptHubIntegrity -HashInfo $ui.Source.Hashes -FullPath $current.Node.FullPath
+    $ui.CurrentIntegrity = $integrity
+    $ui.RunBlock = Get-ScriptHubRunBlock -Source $ui.Source -Integrity $integrity
+
     # Header: badges + synopsis
     $ui.PnlBadges.Children.Clear()
+    $integrityBadge = Get-ScriptHubIntegrityBadge -Integrity $integrity
+    if ($integrityBadge) {
+        $null = $ui.PnlBadges.Children.Add((Build-ScriptHubBadgePill -Badge $integrityBadge))
+        $ui.TxtStatusIntegrity.Text = $integrityBadge.Name
+        $ui.StatusIntegrity.ToolTip = $integrityBadge.Tooltip
+        $ui.StatusIntegrity.Visibility = [System.Windows.Visibility]::Visible
+    }
     foreach ($badge in @($meta.Badges)) { $null = $ui.PnlBadges.Children.Add((Build-ScriptHubBadgePill -Badge $badge)) }
     $synopsis = ($meta.Synopsis -replace '\s+', ' ').Trim()
     $ui.TxtSynopsis.Text = $synopsis
     $tip = $meta.Description
     if (-not $tip) { $tip = $synopsis }
     $ui.TxtSynopsis.ToolTip = $(if ($tip) { $tip } else { $null })
-    $hasMeta = ($synopsis -or @($meta.Badges).Count -gt 0)
+    $hasMeta = ($synopsis -or @($meta.Badges).Count -gt 0 -or $null -ne $integrityBadge)
     $ui.MetaRow.Visibility = $(if ($hasMeta) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
 
     # Run bar defaults
-    $defaults = Get-ScriptHubRunDefault -Metadata $meta -Environment $ui.Environment -RememberedShell ([string]$ui.Settings.RunShell)
+    $repoShell = $null
+    $repoElevate = $null
+    if ($ui.Source.Manifest) { $repoShell = $ui.Source.Manifest.DefaultShell; $repoElevate = $ui.Source.Manifest.Elevate }
+    $defaults = Get-ScriptHubRunDefault -Metadata $meta -Environment $ui.Environment -RememberedShell ([string]$ui.Settings.RunShell) `
+        -RepoShell $repoShell -RepoElevate $repoElevate
     $ui.RunDefaults = $defaults
     $ui.SuppressRunEvents = $true
     try {
@@ -467,14 +509,20 @@ function Sync-ScriptHubRunState {
             $entry.Control.ClearValue([System.Windows.Controls.Control]::BorderBrushProperty)
         }
     }
-    $ui.BtnRun.IsEnabled = $check.IsValid
+    $ui.BtnRun.IsEnabled = ($check.IsValid -and -not $ui.RunBlock)
 
-    if ($check.Errors.Count -gt 0) {
+    if ($ui.RunBlock) {
+        Set-ScriptHubRunStatus -Message $ui.RunBlock -BrushKey 'Brush.Error'
+    }
+    elseif ($check.Errors.Count -gt 0) {
         $first = @($check.Errors.Keys)[0]
         Set-ScriptHubRunStatus -Message ('{0} needs a {1}' -f $first, $check.Errors[$first]) -BrushKey 'Brush.Error'
     }
     elseif ($check.Missing.Count -gt 0) {
         Set-ScriptHubRunStatus -Message ('Required: {0}' -f ($check.Missing -join ', ')) -BrushKey 'Brush.Warning'
+    }
+    elseif ($ui.CurrentIntegrity -and $ui.CurrentIntegrity.Status -eq 'Mismatch') {
+        Set-ScriptHubRunStatus -Message 'This file does not match scripthub.hashes.json. Running it needs an extra confirmation.' -BrushKey 'Brush.Error'
     }
     elseif ($ui.RunDefaults -and $ui.RunDefaults.Note) {
         Set-ScriptHubRunStatus -Message $ui.RunDefaults.Note -BrushKey 'Brush.Warning'
@@ -564,12 +612,31 @@ function Invoke-ScriptHubRunCommand {
     $elevate = ($ui.ChkElevated.IsChecked -eq $true)
     $shellLabel = Get-ScriptHubShellLabel -Shell $shell
     $sha256 = Get-ScriptHubFileHash -Path $node.FullPath
+    $source = $ui.Source
 
-    if (-not $ui.SkipRunConfirm) {
+    # Policy and integrity are checked again here: the file could have changed since it was displayed.
+    $integrity = Get-ScriptHubIntegrity -HashInfo $source.Hashes -FullPath $node.FullPath
+    $block = Get-ScriptHubRunBlock -Source $source -Integrity $integrity
+    if ($block) {
+        $null = [System.Windows.MessageBox]::Show($ui.Window, $block, 'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+        return
+    }
+    $mismatch = ($integrity.Status -eq 'Mismatch')
+    $confirm = (-not $ui.SkipRunConfirm)
+    if ($source.Manifest -and $source.Manifest.ConfirmBeforeRun -eq $false) { $confirm = $false }
+    if ($mismatch) { $confirm = $true }   # never skipped
+
+    $sourceText = 'Local folder ' + $source.Label
+    if ($source.Kind -eq 'GitHub') { $sourceText = 'GitHub {0} @ {1}' -f $source.Label, (Get-ScriptHubSourceRefText -Source $source) }
+
+    if ($confirm) {
         $info = [pscustomobject]@{
             Name       = $node.Name
             Path       = $node.RelativePath
-            Source     = 'Local folder ' + $ui.Source.Label
+            Source     = $sourceText
+            Commit     = $source.Sha
+            CachedFrom = $(if ($source.FromCache -and $source.DownloadedAt) { $source.DownloadedAt.ToLocalTime().ToString('g') } else { '' })
+            Integrity  = $integrity
             Shell      = $shellLabel
             Elevated   = ($elevate -or $ui.Environment.IsElevated)
             IsSystem   = $ui.Environment.IsSystem
@@ -580,10 +647,10 @@ function Invoke-ScriptHubRunCommand {
         }
         $answer = Show-ScriptHubRunConfirmation -Info $info
         if (-not $answer.Run) { return }
-        if ($answer.DontAsk) { $ui.SkipRunConfirm = $true }
+        if ($answer.DontAsk -and -not $mismatch) { $ui.SkipRunConfirm = $true }
     }
 
-    $plan = Build-ScriptHubRunPlan -ScriptPath $node.FullPath -RelativePath $node.RelativePath -RepoRoot $ui.Source.Root `
+    $plan = Build-ScriptHubRunPlan -ScriptPath $node.FullPath -RelativePath $node.RelativePath -RepoRoot $source.RepoRoot `
         -Shell $shell -Elevate $elevate -Parameters $check.Parameters -Environment $ui.Environment
     $outcome = Invoke-ScriptHubRun -Plan $plan
     if ($outcome.Cancelled) {
@@ -597,8 +664,16 @@ function Invoke-ScriptHubRunCommand {
     }
 
     try {
-        $entry = New-ScriptHubRunHistoryEntry -Source $ui.Source.Root -RelativePath $node.RelativePath -Ref $null -Sha256 $sha256 `
-            -Edited $false -ParameterNames @($check.Parameters.Keys) -Elevated $plan.Elevated -Shell $shell -User $ui.Environment.UserName
+        $historySource = $source.Root
+        $historyRef = $null
+        if ($source.Kind -eq 'GitHub') {
+            $historySource = 'github:' + $source.Label
+            if ($source.SubPath) { $historySource += '/' + $source.SubPath }
+            $historyRef = $source.Ref
+        }
+        $entry = New-ScriptHubRunHistoryEntry -Source $historySource -RelativePath $node.RelativePath -Ref $historyRef -Sha256 $sha256 `
+            -Edited $false -ParameterNames @($check.Parameters.Keys) -Elevated $plan.Elevated -Shell $shell -User $ui.Environment.UserName `
+            -Commit $source.Sha -Integrity $integrity.Status -Override $mismatch -FromCache ([bool]$source.FromCache)
         $null = Write-ScriptHubRunHistory -Entry $entry
     }
     catch { Write-Warning "ScriptHub could not write the run history: $($_.Exception.Message)" }
@@ -624,11 +699,19 @@ function Show-ScriptHubRunConfirmation {
 
     Add-ScriptHubInfoRow -Grid $grid -Label 'Script' -Value $Info.Path
     Add-ScriptHubInfoRow -Grid $grid -Label 'Source' -Value $Info.Source
+    if ($Info.Commit) { Add-ScriptHubInfoRow -Grid $grid -Label 'Commit' -Value $Info.Commit -Monospace }
+    if ($Info.CachedFrom) { Add-ScriptHubInfoRow -Grid $grid -Label 'Copy' -Value ('Cached copy from {0} (GitHub could not be reached)' -f $Info.CachedFrom) }
     Add-ScriptHubInfoRow -Grid $grid -Label 'Shell' -Value $Info.Shell
     $elevatedText = $(if ($Info.IsSystem) { 'Yes (SYSTEM)' } elseif ($Info.Elevated) { 'Yes' } else { 'No' })
     Add-ScriptHubInfoRow -Grid $grid -Label 'Elevated' -Value $elevatedText
     Add-ScriptHubInfoRow -Grid $grid -Label 'Edited' -Value $(if ($Info.Edited) { 'Yes' } else { 'No' })
     Add-ScriptHubInfoRow -Grid $grid -Label 'SHA256' -Value $Info.Sha256 -Monospace
+    $mismatch = $false
+    if ($Info.Integrity -and $Info.Integrity.Status -ne 'NoHashFile') {
+        $integrityText = @{ Verified = 'Verified (matches scripthub.hashes.json)'; Mismatch = 'MISMATCH (does not match scripthub.hashes.json)'; NotListed = 'Not listed in scripthub.hashes.json' }[[string]$Info.Integrity.Status]
+        Add-ScriptHubInfoRow -Grid $grid -Label 'Integrity' -Value $integrityText
+        $mismatch = ($Info.Integrity.Status -eq 'Mismatch')
+    }
     $parameterText = $(if (@($Info.Parameters).Count -gt 0) { @($Info.Parameters) -join "`n" } else { 'None' })
     Add-ScriptHubInfoRow -Grid $grid -Label 'Parameters' -Value $parameterText
     if (@($Info.Prompted).Count -gt 0) {
@@ -637,14 +720,24 @@ function Show-ScriptHubRunConfirmation {
 
     $warning = 'Only run scripts you have read and trust.'
     if ($Info.Elevated) { $warning = 'The script runs with administrator rights. ' + $warning }
+    if ($mismatch) {
+        $warning = 'This file is not the one the repo owner published: its SHA256 does not match scripthub.hashes.json. It may have been changed, or the hash file is out of date. Run it only if you know why. ' + $warning
+        $dialog.FindName('TxtConfirmRun').Text = 'Run anyway'
+        $dialog.FindName('ChkDontAsk').Visibility = [System.Windows.Visibility]::Collapsed
+        # Enter must not run it by accident.
+        $dialog.FindName('BtnConfirmRun').IsDefault = $false
+        $dialog.FindName('BtnCancel').IsDefault = $true
+        $dialog.Add_ContentRendered({ $this.FindName('BtnCancel').Focus() | Out-Null })
+    }
+    else {
+        $dialog.Add_ContentRendered({ $this.FindName('BtnConfirmRun').Focus() | Out-Null })
+    }
     $dialog.FindName('TxtConfirmWarning').Text = $warning
     $dialog.FindName('WarnHost').Visibility = [System.Windows.Visibility]::Visible
 
     $dialog.FindName('BtnConfirmRun').Add_Click({
             [System.Windows.Window]::GetWindow($this).DialogResult = $true
         })
-    $dialog.Add_ContentRendered({ $this.FindName('BtnConfirmRun').Focus() | Out-Null })
-
     $result = $dialog.ShowDialog()
     return [pscustomobject]@{
         Run     = ($result -eq $true)

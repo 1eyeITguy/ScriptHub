@@ -56,9 +56,9 @@ Describe 'Module manifest' {
         $manifest.CompatiblePSEditions | Should -Contain 'Core'
     }
 
-    It 'exports Start-ScriptHub only' {
-        $exported = @((Get-Module ScriptHub).ExportedFunctions.Keys)
-        $exported | Should -Be @('Start-ScriptHub')
+    It 'exports the public commands only' {
+        $exported = @((Get-Module ScriptHub).ExportedFunctions.Keys | Sort-Object)
+        $exported | Should -Be @('Clear-ScriptHubCache', 'Start-ScriptHub', 'Update-ScriptHubHashes')
     }
 }
 
@@ -253,7 +253,16 @@ Describe 'Start-ScriptHub -Headless' {
         { Start-ScriptHub -LocalPath (Join-Path $TestDrive 'missing') -Headless } | Should -Throw '*Folder not found*'
     }
 
-    It 'says the GitHub source is not available yet' {
-        { Start-ScriptHub -Owner 'contoso' -Repo 'scripts' -Headless } | Should -Throw '*not available in this Alpha build*'
+    It 'reports a GitHub repo that does not exist (no cached copy)' {
+        Mock -ModuleName ScriptHub Save-ScriptHubDownload {
+            $e = New-Object System.Exception -ArgumentList 'Not found (check the owner, repo and ref; a private repo needs -Token).'
+            $e.Data['Kind'] = 'NotFound'
+            throw $e
+        }
+        $env:SCRIPTHUB_SETTINGS_DIR = Join-Path $TestDrive 'gh-data'
+        try {
+            { Start-ScriptHub -Owner 'contoso' -Repo 'scripts' -Headless } | Should -Throw -ErrorId 'ScriptHub.RepoNotFound,Start-ScriptHub'
+        }
+        finally { Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue }
     }
 }

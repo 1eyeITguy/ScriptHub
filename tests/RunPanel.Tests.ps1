@@ -22,9 +22,12 @@ Describe 'Run UI (WPF)' {
             Initialize-ScriptHubResourceDictionary -Window $window -Theme $Theme
             $names = 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated', 'TxtRunStatus', 'ParamHost',
             'BtnParamToggle', 'TxtParamChevron', 'TxtParamHeader', 'ParamSetHost', 'CmbParamSet', 'ParamScroll', 'GridParams',
-            'MetaRow', 'PnlBadges', 'TxtSynopsis'
+            'MetaRow', 'PnlBadges', 'TxtSynopsis',
+            'Banner', 'TxtBanner', 'BtnBannerRetry', 'BtnBannerClose', 'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes',
+            'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity'
             @($names | Where-Object { $null -eq $window.FindName($_) })
-            foreach ($key in 'BadgePill', 'FormTextBox', 'Brush.Badge.Admin', 'Brush.Error', 'Brush.Popup', 'Brush.RunBar') {
+            foreach ($key in 'BadgePill', 'FormTextBox', 'Brush.Badge.Admin', 'Brush.Error', 'Brush.Popup', 'Brush.RunBar',
+                'Brush.Badge.Verified', 'Brush.Badge.Mismatch', 'Brush.Badge.Unlisted') {
                 if ($null -eq $window.TryFindResource($key)) { "resource:$key" }
             }
         }
@@ -39,10 +42,33 @@ Describe 'Run UI (WPF)' {
             $grid = $dialog.FindName('GridConfirmInfo')
             Add-ScriptHubInfoRow -Grid $grid -Label 'SHA256' -Value ('A' * 64) -Monospace
             if ($grid.Children.Count -ne 2) { 'info row' }
-            @('TxtConfirmTitle', 'TxtConfirmSubtitle', 'WarnHost', 'TxtConfirmWarning', 'ChkDontAsk', 'BtnConfirmRun', 'BtnCancel' |
+            @('TxtConfirmTitle', 'TxtConfirmSubtitle', 'WarnHost', 'TxtConfirmWarning', 'ChkDontAsk', 'BtnConfirmRun', 'TxtConfirmRun', 'BtnCancel' |
                     Where-Object { $null -eq $dialog.FindName($_) })
         }
         $missing | Should -BeNullOrEmpty
+    }
+
+    It 'loads the loading window with its named parts, in <Theme>' -ForEach @(@{ Theme = 'Dark' }, @{ Theme = 'Light' }) {
+        if (-not $script:IsSta) { Set-ItResult -Skipped -Because 'WPF needs an STA thread'; return }
+        $missing = InModuleScope ScriptHub -Parameters @{ Theme = $Theme } {
+            param($Theme)
+            $window = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot 'UI\Loading.xaml')
+            Initialize-ScriptHubResourceDictionary -Window $window -Theme $Theme
+            @('TxtLoadingTitle', 'TxtLoadingStage', 'LoadingErrorHost', 'TxtLoadingError', 'PbLoading', 'BtnLoadingCancel', 'BtnLoadingRetry' |
+                    Where-Object { $null -eq $window.FindName($_) })
+        }
+        $missing | Should -BeNullOrEmpty
+    }
+
+    It 'builds integrity pills' {
+        if (-not $script:IsSta) { Set-ItResult -Skipped -Because 'WPF needs an STA thread'; return }
+        $texts = InModuleScope ScriptHub {
+            foreach ($status in 'Verified', 'Mismatch', 'NotListed', 'NoHashFile') {
+                $badge = Get-ScriptHubIntegrityBadge -Integrity ([pscustomobject]@{ Status = $status; Expected = 'A'; Actual = 'B' })
+                if ($badge) { $pill = Build-ScriptHubBadgePill -Badge $badge; $pill.Child.Children[$pill.Child.Children.Count - 1].Text } else { '-' }
+            }
+        }
+        $texts | Should -Be @('Verified', 'Hash mismatch', 'Not listed', '-')
     }
 
     It 'builds a badge pill for every badge kind' {

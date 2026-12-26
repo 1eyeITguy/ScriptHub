@@ -15,6 +15,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="40"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="24"/>
         </Grid.RowDefinitions>
@@ -46,8 +47,43 @@
             </DockPanel>
         </Border>
 
+        <StackPanel Grid.Row="1">
+        <!-- Banner: offline copy, scripthub.json warnings (Get-ScriptHubSource.ps1) -->
+        <Border x:Name="Banner" Visibility="Collapsed" Background="{DynamicResource Brush.Badge}"
+                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,7,8,7">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="BtnBannerClose" DockPanel.Dock="Right" Style="{DynamicResource ToolbarButton}" Height="26" Margin="4,0,0,0"
+                        ToolTip="Hide this message" AutomationProperties.Name="Hide message">
+                    <TextBlock Text="&#xE711;" FontFamily="{DynamicResource Font.Icons}" FontSize="11"/>
+                </Button>
+                <Button x:Name="BtnBannerRetry" DockPanel.Dock="Right" Style="{DynamicResource SmallButton}" Height="26" Margin="8,0,0,0"
+                        Content="Retry" ToolTip="Download the repo again" AutomationProperties.Name="Retry download"/>
+                <TextBlock x:Name="TxtBannerGlyph" Text="&#xE7BA;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" Margin="0,0,10,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource Brush.Warning}"/>
+                <TextBlock x:Name="TxtBanner" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+        <!-- Update notice (SPEC 16.5; Background.ps1) -->
+        <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="{DynamicResource Brush.Badge}"
+                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,7,8,7">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="BtnUpdateClose" DockPanel.Dock="Right" Style="{DynamicResource ToolbarButton}" Height="26" Margin="4,0,0,0"
+                        ToolTip="Hide this message" AutomationProperties.Name="Hide update notice">
+                    <TextBlock Text="&#xE711;" FontFamily="{DynamicResource Font.Icons}" FontSize="11"/>
+                </Button>
+                <Button x:Name="BtnSkipVersion" DockPanel.Dock="Right" Style="{DynamicResource SmallButton}" Height="26" Margin="8,0,0,0"
+                        Content="Skip this version" AutomationProperties.Name="Skip this version"/>
+                <Button x:Name="BtnReleaseNotes" DockPanel.Dock="Right" Style="{DynamicResource SmallButton}" Height="26" Margin="8,0,0,0"
+                        Content="Release notes" AutomationProperties.Name="Release notes"/>
+                <TextBlock Text="&#xE946;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" Margin="0,0,10,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"/>
+                <TextBlock x:Name="TxtUpdateBanner" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+        </StackPanel>
+
         <!-- Main area: tree | splitter | viewer -->
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ColTree" Width="300" MinWidth="200"/>
                 <ColumnDefinition Width="Auto"/>
@@ -279,7 +315,7 @@
         </Grid>
 
         <!-- Status bar -->
-        <Border Grid.Row="2" Background="{DynamicResource Brush.StatusBar}">
+        <Border Grid.Row="3" Background="{DynamicResource Brush.StatusBar}">
             <StackPanel Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center">
                 <StackPanel.Resources>
                     <Style TargetType="TextBlock">
@@ -297,6 +333,10 @@
                 <TextBlock x:Name="TxtStatusShell"/>
                 <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
                 <TextBlock x:Name="TxtStatusElevated"/>
+                <StackPanel x:Name="StatusIntegrity" Orientation="Horizontal" Visibility="Collapsed">
+                    <TextBlock Text="|" Margin="10,0" Opacity="0.6"/>
+                    <TextBlock x:Name="TxtStatusIntegrity"/>
+                </StackPanel>
             </StackPanel>
         </Border>
     </Grid>

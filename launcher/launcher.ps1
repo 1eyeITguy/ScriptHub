@@ -1,0 +1,84 @@
+# ScriptHub launcher template - launcher version 26.12.24.1
+#
+# Copy this file into your own repo, fill in the four values below, and point a short URL at the raw file:
+#     iex (irm https://scripts.example.com)
+# See docs/launchers.md. Keep this file pure ASCII with no BOM: it runs on Windows PowerShell 5.1 and
+# PowerShell 7, including in Windows OOBE (Shift+F10). Nothing is installed; ScriptHub does not need admin
+# (each script you run asks for elevation on its own).
+
+& {
+
+    $Owner  = 'your-github-user'    # owner of the scripts repo
+    $Repo   = 'my-scripts'          # the scripts repo
+    $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
+    $HubVer = 'v26.12.24.1'         # pinned ScriptHub release tag (YY.M.D.N); bump it to roll out a new ScriptHub
+    $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
+
+    $HubRepo = '1eyeITguy/ScriptHub'
+
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'   # 5.1's progress bar makes Invoke-WebRequest many times slower
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch { Write-Verbose 'Execution policy is set by Group Policy.' }
+
+    Write-Information -MessageData ('ScriptHub {0} - {1}/{2}' -f $HubVer, $Owner, $Repo) -InformationAction Continue
+
+    # Where the module is kept between runs (used when GitHub can't be reached).
+    $dataRoot = $null
+    foreach ($candidate in @($env:LOCALAPPDATA, $env:TEMP)) {
+        if (-not $candidate) { continue }
+        try {
+            $dir = Join-Path $candidate 'ScriptHub'
+            $null = New-Item -ItemType Directory -Path $dir -Force
+            $dataRoot = $dir
+            break
+        }
+        catch { Write-Verbose "Not writable: $candidate" }
+    }
+    if (-not $dataRoot) { throw 'ScriptHub: no writable folder in LOCALAPPDATA or TEMP.' }
+    $moduleHome = Join-Path $dataRoot 'module'
+
+    # 1. Download the pinned ScriptHub release (no PSGallery, NuGet provider or admin needed).
+    $work = Join-Path $env:TEMP ('shub-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    $zip = $work + '.zip'
+    $manifest = $null
+    $saved = $false
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/{0}/archive/refs/tags/{1}.zip' -f $HubRepo, $HubVer) -OutFile $zip -UserAgent 'ScriptHub-launcher'
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $work)   # .NET 4.6.2+ rejects paths outside $work
+        $manifest = Get-ChildItem -LiteralPath $work -Filter 'ScriptHub.psd1' -Recurse | Select-Object -First 1
+        if (-not $manifest) { throw 'ScriptHub.psd1 not found in the download.' }
+        Get-ChildItem -LiteralPath $manifest.Directory.FullName -Recurse -File | Unblock-File
+
+        # Keep this copy for offline use.
+        if (Test-Path -LiteralPath $moduleHome) { Remove-Item -LiteralPath $moduleHome -Recurse -Force -ErrorAction SilentlyContinue }
+        if (-not (Test-Path -LiteralPath $moduleHome)) {
+            Copy-Item -LiteralPath $manifest.Directory.FullName -Destination $moduleHome -Recurse
+            $saved = $true
+        }
+    }
+    catch {
+        Write-Warning ('ScriptHub could not be downloaded from GitHub: {0}' -f $_.Exception.Message)
+        if (Test-Path -LiteralPath (Join-Path $moduleHome 'ScriptHub.psd1')) {
+            Write-Warning ('Using the copy saved earlier in {0}.' -f $moduleHome)
+        }
+        else {
+            throw 'ScriptHub is not available offline yet. Connect to the internet (in OOBE: join a Wi-Fi network) and run this again.'
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    }
+
+    # 2. Import and launch: the fresh download, or the saved copy when offline.
+    $module = Join-Path $moduleHome 'ScriptHub.psd1'
+    if ($manifest -and -not $saved) { $module = $manifest.FullName }   # downloaded, but the saved copy could not be replaced
+    Import-Module $module -Force
+
+    $arguments = @{ Owner = $Owner; Repo = $Repo }
+    if ($Path) { $arguments['Path'] = $Path }
+    if ($Ref) { $arguments['Ref'] = $Ref }
+    try { Start-ScriptHub @arguments }
+    finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+}

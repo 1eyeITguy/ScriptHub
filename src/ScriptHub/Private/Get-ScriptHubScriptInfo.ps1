@@ -55,9 +55,11 @@ function Get-ScriptHubScriptInfo {
     try { $help = $ast.GetHelpContent() } catch { Write-Verbose 'No comment-based help.' }
     $parameterHelp = @{}
     if ($help) {
-        if ($help.Synopsis) { $meta.Synopsis = $help.Synopsis.Trim() }
-        if ($help.Description) { $meta.Description = $help.Description.Trim() }
-        if ($help.Notes) { $meta.Notes = $help.Notes.Trim() }
+        # The help parser merges a "# scripthub:" line that directly follows the help block into the last section.
+        $headerLine = '(?im)^[ \t]*scripthub:[^\r\n]*(\r?\n)?'
+        if ($help.Synopsis) { $meta.Synopsis = ($help.Synopsis -replace $headerLine, '').Trim() }
+        if ($help.Description) { $meta.Description = ($help.Description -replace $headerLine, '').Trim() }
+        if ($help.Notes) { $meta.Notes = ($help.Notes -replace $headerLine, '').Trim() }
         if ($help.Parameters) {
             foreach ($key in $help.Parameters.Keys) { $parameterHelp[[string]$key] = ([string]$help.Parameters[$key]).Trim() }
         }

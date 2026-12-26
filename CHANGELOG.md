@@ -8,6 +8,35 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ### Added
 
+- Phase 4 GitHub source (Alpha):
+  - `Start-ScriptHub -Owner <o> -Repo <r> [-Ref <branch|tag|SHA>] [-Path <folder>] [-Token <t>]` downloads the
+    repo as one zip in a background runspace, with a progress window (Cancel works). The default branch comes from
+    the GitHub API, with `main` then `master` as fallbacks. Private repos use `-Token` / `GITHUB_TOKEN` via the API
+    zipball. Downloads only follow redirects that stay on GitHub hosts, over HTTPS with TLS 1.2.
+  - Safe extraction: every zip entry is checked to stay inside the target (zip-slip), and paths too long for
+    Windows are skipped and reported. The commit SHA (from the archive) is shown in the toolbar and status bar.
+  - Offline cache in `%LOCALAPPDATA%\ScriptHub\cache` (falls back to `%TEMP%`), with `cache.json`, 3 refs per
+    repo. When GitHub can't be reached the last copy opens with a banner and Retry; with no copy, the loading
+    window shows the reason and Retry. The run confirmation shows the commit and "cached copy from <date>".
+    New `Clear-ScriptHubCache`. `F5` / Refresh downloads again.
+  - Clear errors for an invalid repo name, a missing repo or private repo without a token (404), a rejected token,
+    rate limiting, no network, TLS failures, and a `-Path` folder that isn't in the repo.
+  - Optional `scripthub.json`: `title`, `path`, `include`, `exclude`, `defaultShell`, `elevate`,
+    `confirmBeforeRun` and `integrity` (`requirePinnedRef`, `requireHashes`). Invalid values show in a banner.
+  - Optional `scripthub.hashes.json` and the new `Update-ScriptHubHashes`: Verified / Hash mismatch / Not listed
+    in the header and status bar; a mismatch needs an explicit "Run anyway" that is recorded in the history
+    (`commit`, `integrity`, `override` and `cached` fields were added to history entries).
+  - Update notice: a background check of ScriptHub's GitHub releases (3 s timeout, at most once a day, pre-releases
+    only for Alpha/Beta builds) shows a banner with Release notes and Skip this version. Off with `-NoUpdateCheck`
+    or `SCRIPTHUB_NO_UPDATE_CHECK=1`; never downloads anything. Development builds (0.0.0) don't check.
+  - `launcher/launcher.ps1` template and `bootstrap.ps1` (ASCII, 5.1-safe): download a pinned ScriptHub
+    release, keep a copy in `%LOCALAPPDATA%\ScriptHub\module` for offline use, then open the repo.
+    New docs: `docs/launchers.md`, `docs/scripthub-json.md`.
+  - `-Headless` works for GitHub repos too and adds `Source`, `Ref`, `Commit`, `FromCache`, `ContentRoot`,
+    `HashFile` and `IntegrityMismatches` (each mismatch is also written as a `ScriptHub.IntegrityMismatch` error).
+  - `$env:SCRIPTHUB_REPO_ROOT` and Markdown link resolution now use the repo root, also when `-Path` points at a
+    subfolder.
+  - A `# scripthub:` line directly after the comment-based help no longer shows up in the synopsis.
 - Phase 3 run (Alpha):
   - **Run** button (and `Ctrl+Enter`) starts the selected `.ps1` in a new, visible PowerShell window that stays
     open. The Run bar has a choice of PowerShell 7 or Windows PowerShell 5.1, and "Run elevated" (on by default,

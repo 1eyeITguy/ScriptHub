@@ -1,0 +1,42 @@
+<!--
+    Shown while a GitHub repo downloads (Background.ps1). Theme + control dictionaries are merged at runtime.
+-->
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ScriptHub"
+        Width="440" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+    <StackPanel Margin="24,20,24,20">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="&#xE943;" FontFamily="{DynamicResource Font.Icons}" FontSize="18" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Brush.Accent}" Margin="0,0,10,0"/>
+            <TextBlock x:Name="TxtLoadingTitle" Text="ScriptHub" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Brush.TextStrong}" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <TextBlock x:Name="TxtLoadingStage" Text="Connecting to GitHub..." Foreground="{DynamicResource Brush.TextMuted}"
+                   TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+        <!-- Error state (first download failed and there is no cached copy) -->
+        <Border x:Name="LoadingErrorHost" Visibility="Collapsed" Padding="10,8" CornerRadius="4" Margin="0,0,0,4"
+                Background="{DynamicResource Brush.Badge}">
+            <DockPanel>
+                <TextBlock Text="&#xE783;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" Margin="0,1,10,0" VerticalAlignment="Top"
+                           Foreground="{DynamicResource Brush.Error}"/>
+                <TextBlock x:Name="TxtLoadingError" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+        <ProgressBar x:Name="PbLoading" Height="4" IsIndeterminate="True" Minimum="0" Maximum="100" BorderThickness="0"
+                     Background="{DynamicResource Brush.Border}" Foreground="{DynamicResource Brush.Accent}"
+                     AutomationProperties.Name="Download progress"/>
+        <DockPanel Margin="0,16,0,0" LastChildFill="False">
+            <Button x:Name="BtnLoadingCancel" DockPanel.Dock="Right" Content="Cancel" MinWidth="84" Height="30" IsCancel="True"
+                    AutomationProperties.Name="Cancel"/>
+            <Button x:Name="BtnLoadingRetry" DockPanel.Dock="Right" Style="{DynamicResource AccentButton}" Content="Retry" MinWidth="84" Height="30"
+                    Margin="0,0,8,0" Visibility="Collapsed" AutomationProperties.Name="Retry"/>
+        </DockPanel>
+    </StackPanel>
+</Window>

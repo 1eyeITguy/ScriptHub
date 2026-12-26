@@ -14,7 +14,10 @@ function Get-ScriptTree {
         [Parameter(Mandatory = $true)]
         [string]$Root,
 
-        [string[]]$Include = $script:DefaultInclude
+        [string[]]$Include = $script:DefaultInclude,
+
+        # Globs on the relative path, e.g. '**/draft/**' or 'old/*' (from scripthub.json "exclude").
+        [string[]]$Exclude = @()
     )
 
     $rootFull = [System.IO.Path]::GetFullPath($Root)
@@ -30,9 +33,44 @@ function Get-ScriptTree {
         $patterns.Add((New-Object System.Management.Automation.WildcardPattern -ArgumentList $glob.Trim(), ([System.Management.Automation.WildcardOptions]::IgnoreCase)))
     }
 
+    $excludes = New-Object System.Collections.Generic.List[System.Management.Automation.WildcardPattern]
+    foreach ($glob in @($Exclude)) {
+        $pattern = ConvertTo-ScriptTreeExcludePattern -Glob $glob
+        if ($pattern) { $excludes.Add((New-Object System.Management.Automation.WildcardPattern -ArgumentList $pattern, ([System.Management.Automation.WildcardOptions]::IgnoreCase))) }
+    }
+
     $rootInfo = New-Object System.IO.DirectoryInfo -ArgumentList $rootFull
-    $node = ConvertTo-ScriptTreeFolderNode -Directory $rootInfo -RelativePath '' -Patterns $patterns
+    $node = ConvertTo-ScriptTreeFolderNode -Directory $rootInfo -RelativePath '' -Patterns $patterns -Excludes $excludes
     return $node
+}
+
+function ConvertTo-ScriptTreeExcludePattern {
+    # 'draft/**' -> '/draft/*'; '**/old/**' -> '*/old/*'. Paths are matched as '/<relative path>' (folders end in '/').
+    # PowerShell's '*' already crosses '/', so '**' is just '*'.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][AllowEmptyString()][string]$Glob)
+
+    if ([string]::IsNullOrWhiteSpace($Glob)) { return $null }
+    $pattern = $Glob.Trim().Replace('\', '/')
+    while ($pattern.Contains('**')) { $pattern = $pattern.Replace('**', '*') }
+    if (-not $pattern.StartsWith('*') -and -not $pattern.StartsWith('/')) { $pattern = '/' + $pattern }
+    return $pattern
+}
+
+function Test-ScriptTreeExclude {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory = $true)][string]$MatchPath,
+        [AllowEmptyCollection()][System.Collections.Generic.List[System.Management.Automation.WildcardPattern]]$Excludes
+    )
+
+    if ($null -eq $Excludes) { return $false }
+    foreach ($pattern in $Excludes) {
+        if ($pattern.IsMatch($MatchPath)) { return $true }
+    }
+    return $false
 }
 
 function Test-ScriptTreeSkip {
@@ -53,7 +91,8 @@ function ConvertTo-ScriptTreeFolderNode {
     param(
         [Parameter(Mandatory = $true)][System.IO.DirectoryInfo]$Directory,
         [Parameter(Mandatory = $true)][AllowEmptyString()][string]$RelativePath,
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.Generic.List[System.Management.Automation.WildcardPattern]]$Patterns
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.Generic.List[System.Management.Automation.WildcardPattern]]$Patterns,
+        [AllowEmptyCollection()][System.Collections.Generic.List[System.Management.Automation.WildcardPattern]]$Excludes
     )
 
     $children = New-Object System.Collections.Generic.List[object]
@@ -81,7 +120,8 @@ function ConvertTo-ScriptTreeFolderNode {
     foreach ($sub in $subDirs) {
         if (Test-ScriptTreeSkip -Item $sub) { continue }
         $childRel = if ($RelativePath) { $RelativePath + '/' + $sub.Name } else { $sub.Name }
-        $childNode = ConvertTo-ScriptTreeFolderNode -Directory $sub -RelativePath $childRel -Patterns $Patterns
+        if (Test-ScriptTreeExclude -MatchPath ('/' + $childRel + '/') -Excludes $Excludes) { continue }
+        $childNode = ConvertTo-ScriptTreeFolderNode -Directory $sub -RelativePath $childRel -Patterns $Patterns -Excludes $Excludes
         # Hide folders that contain no matching files at any depth.
         if ($childNode.FileCount -gt 0) {
             $children.Add($childNode)
@@ -96,8 +136,10 @@ function ConvertTo-ScriptTreeFolderNode {
             if ($pattern.IsMatch($file.Name)) { $matched = $true; break }
         }
         if (-not $matched) { continue }
+        if ($file.Name -eq 'scripthub.hashes.json') { continue }   # generated integrity data, not content
 
         $childRel = if ($RelativePath) { $RelativePath + '/' + $file.Name } else { $file.Name }
+        if (Test-ScriptTreeExclude -MatchPath ('/' + $childRel) -Excludes $Excludes) { continue }
         $children.Add([pscustomobject]@{
                 Name         = $file.Name
                 RelativePath = $childRel

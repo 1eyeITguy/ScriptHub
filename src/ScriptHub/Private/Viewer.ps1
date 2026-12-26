@@ -100,7 +100,7 @@ function Show-ScriptHubCurrentContent {
         $key = 'preview|' + $current.CacheKey
         $doc = Get-ScriptHubCachedDocument -Key $key
         if ($null -eq $doc) {
-            $doc = Build-ScriptHubMarkdownDocument -Text $current.Text -BaseDirectory ([System.IO.Path]::GetDirectoryName($current.Node.FullPath)) -RootDirectory $ui.Source.Root
+            $doc = Build-ScriptHubMarkdownDocument -Text $current.Text -BaseDirectory ([System.IO.Path]::GetDirectoryName($current.Node.FullPath)) -RootDirectory $ui.Source.RepoRoot
             Add-ScriptHubCachedDocument -Key $key -Value $doc
         }
         if (-not [object]::ReferenceEquals($ui.MdPreview.Document, $doc)) { $ui.MdPreview.Document = $doc }

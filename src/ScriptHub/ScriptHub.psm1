@@ -30,4 +30,4 @@ foreach ($folder in @('Private', 'Public')) {
 }
 Remove-Variable -Name folder, folderPath, file -ErrorAction SilentlyContinue
 
-Export-ModuleMember -Function 'Start-ScriptHub'
+Export-ModuleMember -Function 'Start-ScriptHub', 'Clear-ScriptHubCache', 'Update-ScriptHubHashes'

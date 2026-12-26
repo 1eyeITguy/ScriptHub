@@ -7,7 +7,12 @@ function Show-ScriptHubWindow {
     param(
         [Parameter(Mandatory = $true)][pscustomobject]$Source,
         [Parameter(Mandatory = $true)][pscustomobject]$Tree,
-        [Parameter(Mandatory = $true)][hashtable]$Settings
+        [Parameter(Mandatory = $true)][hashtable]$Settings,
+
+        # Get-ScriptHubSource arguments, kept for Retry / Refresh of a GitHub source.
+        [hashtable]$SourceArguments,
+
+        [switch]$NoUpdateCheck
     )
 
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
@@ -38,6 +43,12 @@ function Show-ScriptHubWindow {
         ParamExpanded = $true
         BadgeQueue  = New-Object 'System.Collections.Generic.Queue[object]'
         BadgeScanScheduled = $false
+        SourceArguments = $SourceArguments
+        CurrentIntegrity = $null # Get-ScriptHubIntegrity result for the selected script
+        RunBlock    = ''         # repo policy reason Run is not allowed (Get-ScriptHubRunBlock)
+        UpdateJob   = $null      # Background.ps1
+        UpdateTimer = $null
+        UpdateSettings = $null
     }
     $names = @(
         'BtnTheme', 'TxtThemeGlyph', 'TxtSource', 'BtnRefresh', 'ColTree', 'TxtTreeHeader', 'TreeFiles', 'TxtTreeEmpty',
@@ -46,7 +57,9 @@ function Show-ScriptHubWindow {
         'MetaRow', 'PnlBadges', 'TxtSynopsis', 'RunBar', 'BtnRun', 'RunOptions', 'RbShellPwsh', 'RbShellWinPS', 'ChkElevated',
         'TxtRunStatus', 'ParamHost', 'BtnParamToggle', 'TxtParamChevron', 'TxtParamHeader', 'ParamSetHost', 'CmbParamSet',
         'ParamScroll', 'GridParams',
-        'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'TxtStatusElevated'
+        'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'TxtStatusElevated',
+        'Banner', 'TxtBanner', 'BtnBannerRetry', 'BtnBannerClose',
+        'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes', 'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity'
     )
     foreach ($name in $names) {
         $element = $window.FindName($name)
@@ -57,8 +70,7 @@ function Show-ScriptHubWindow {
 
     Restore-ScriptHubWindowPlacement
     Sync-ScriptHubThemeButton
-    $ui.TxtSource.Text = $Source.Label
-    $ui.TxtStatusSource.Text = 'Local: ' + $Source.Label
+    Sync-ScriptHubSourceDisplay
     $ui.TxtStatusVersion.Text = Get-ScriptHubVersionLabel
     $ui.TxtStatusShell.Text = $ui.Environment.ShellLabel
     $elevatedText = if ($ui.Environment.IsSystem) { 'SYSTEM' } elseif ($ui.Environment.IsElevated) { 'Yes' } else { 'No' }
@@ -72,6 +84,22 @@ function Show-ScriptHubWindow {
         })
     $ui.BtnRefresh.Add_Click({
             try { Invoke-ScriptHubRefresh } catch { Show-ScriptHubUiError -ErrorRecord $_ }
+        })
+    $ui.BtnBannerRetry.Add_Click({
+            try { Invoke-ScriptHubReload } catch { Show-ScriptHubUiError -ErrorRecord $_ }
+        })
+    $ui.BtnBannerClose.Add_Click({
+            $script:UI.Banner.Visibility = [System.Windows.Visibility]::Collapsed
+        })
+    $ui.BtnReleaseNotes.Add_Click({
+            try { Open-ScriptHubLink -Url ([string]$this.Tag) } catch { Show-ScriptHubUiError -ErrorRecord $_ }
+        })
+    $ui.BtnSkipVersion.Add_Click({
+            $script:UI.Settings.SkippedVersion = [string]$this.Tag
+            $script:UI.UpdateBanner.Visibility = [System.Windows.Visibility]::Collapsed
+        })
+    $ui.BtnUpdateClose.Add_Click({
+            $script:UI.UpdateBanner.Visibility = [System.Windows.Visibility]::Collapsed
         })
     $ui.BtnTheme.Add_Click({
             try { Invoke-ScriptHubThemeToggle } catch { Show-ScriptHubUiError -ErrorRecord $_ }
@@ -135,7 +163,13 @@ function Show-ScriptHubWindow {
         })
     $window.Add_Closing({
             try { Save-ScriptHubWindowPlacement } catch { Write-Verbose "Could not record window bounds: $($_.Exception.Message)" }
+            if ($script:UI.UpdateTimer) { $script:UI.UpdateTimer.Stop() }
         })
+    if (-not (Test-ScriptHubUpdateCheckDisabled -NoUpdateCheck:$NoUpdateCheck) -and $script:ModuleVersion -gt [version]'0.0.0') {
+        $window.Add_ContentRendered({
+                try { Start-ScriptHubUpdateCheck } catch { Write-Verbose "Update check failed: $($_.Exception.Message)" }
+            })
+    }
 
     try {
         $null = $window.ShowDialog()
@@ -154,7 +188,9 @@ function Sync-ScriptHubTreeView {
     $scripts = @(Add-ScriptHubTreeBadgeSlot -Tree $tree)   # before binding, so badges can appear later
     $ui.TreeFiles.ItemsSource = $tree.Children
     Invoke-ScriptHubBadgeScan -Nodes $scripts
-    $ui.TxtTreeHeader.Text = $tree.Name.ToUpperInvariant()
+    $header = $tree.Name
+    if ($ui.Source.Kind -eq 'GitHub' -and -not $ui.Source.SubPath) { $header = $ui.Source.Repo }   # not the cache folder's name
+    $ui.TxtTreeHeader.Text = $header.ToUpperInvariant()
 
     if ($tree.FileCount -eq 0) {
         $ui.TxtTreeEmpty.Text = 'No matching files in this folder.'
@@ -174,9 +210,111 @@ function Invoke-ScriptHubRefresh {
     param()
 
     $ui = $script:UI
-    $ui.Tree = Get-ScriptTree -Root $ui.Source.Root -Include $ui.Source.Include
+    if ($ui.Source.Kind -eq 'GitHub') {
+        Invoke-ScriptHubReload
+        return
+    }
+    $sourceArguments = $ui.SourceArguments
+    if ($sourceArguments) {
+        # Picks up scripthub.json / scripthub.hashes.json changes too.
+        $ui.Source = Get-ScriptHubSource @sourceArguments
+        Sync-ScriptHubSourceDisplay
+    }
+    $ui.Tree = Get-ScriptTree -Root $ui.Source.Root -Include $ui.Source.Include -Exclude $ui.Source.Exclude
     Sync-ScriptHubTreeView
     Show-ScriptHubFile -Node $null
+}
+
+function Invoke-ScriptHubReload {
+    # Download the GitHub repo again (Refresh / F5 / banner Retry). Local folders just re-read.
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    if ($script:LoadState) { return }   # a download is already running (F5 pressed again)
+    if ($ui.Source.Kind -ne 'GitHub' -or $null -eq $ui.SourceArguments) {
+        Invoke-ScriptHubRefresh
+        return
+    }
+    $source = $null
+    try {
+        $source = Invoke-ScriptHubSourceLoad -SourceArguments $ui.SourceArguments -Theme $ui.Theme -Owner $ui.Window
+    }
+    catch {
+        $null = [System.Windows.MessageBox]::Show($ui.Window, $_.Exception.Message, 'ScriptHub',
+            [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+        return
+    }
+    if ($null -eq $source) { return }   # cancelled
+    $ui.Source = $source
+    $ui.MetaCache = @{}
+    $ui.DocCache.Clear()
+    Sync-ScriptHubSourceDisplay
+    $ui.Tree = Get-ScriptTree -Root $source.Root -Include $source.Include -Exclude $source.Exclude
+    Sync-ScriptHubTreeView
+    Show-ScriptHubFile -Node $null
+    if ($source.Offline) { Show-ScriptHubToast -Message 'Still offline: showing the cached copy' }
+    else { Show-ScriptHubToast -Message ('Downloaded {0}' -f (Get-ScriptHubSourceRefText -Source $source)) }
+}
+
+function Get-ScriptHubSourceRefText {
+    # 'main (3f2a9c1)' / 'v1.2' / 'main'
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][pscustomobject]$Source)
+
+    if ($Source.Kind -ne 'GitHub') { return '' }
+    $text = $Source.Ref
+    if ($Source.ShortSha -and -not $Source.Ref.StartsWith($Source.ShortSha, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $text += ' (' + $Source.ShortSha + ')'
+    }
+    return $text
+}
+
+function Sync-ScriptHubSourceDisplay {
+    # Toolbar label, window title, status bar source and the banner (offline copy / scripthub.json warnings).
+    [CmdletBinding()]
+    param()
+
+    $ui = $script:UI
+    $source = $ui.Source
+    $title = $source.Label
+    if ($source.Manifest -and $source.Manifest.Title) { $title = $source.Manifest.Title }
+    $ui.Window.Title = 'ScriptHub - ' + $title
+
+    $statusTip = $null
+    if ($source.Kind -eq 'GitHub') {
+        $refText = Get-ScriptHubSourceRefText -Source $source
+        $ui.TxtSource.Text = $(if ($title -ne $source.Label) { '{0}  ({1} @ {2})' -f $title, $source.Label, $refText } else { '{0} @ {1}' -f $source.Label, $refText })
+        $status = 'GitHub: {0} @ {1}' -f $source.Label, $refText
+        if ($source.SubPath) { $status += ' /' + $source.SubPath }
+        if ($source.FromCache) { $status += ' - cached copy' }
+        $ui.TxtStatusSource.Text = $status
+        $downloaded = ''
+        if ($source.DownloadedAt) { $downloaded = $source.DownloadedAt.ToLocalTime().ToString('g') }
+        $statusTip = 'Commit {0}{1}Downloaded {2}{1}{3}' -f $(if ($source.Sha) { $source.Sha } else { '(unknown)' }), "`n", $downloaded, $source.RepoRoot
+    }
+    else {
+        $ui.TxtSource.Text = $(if ($title -ne $source.Label) { '{0}  ({1})' -f $title, $source.Label } else { $source.Label })
+        $ui.TxtStatusSource.Text = 'Local: ' + $source.Root
+    }
+    $ui.TxtStatusSource.ToolTip = $statusTip
+
+    $messages = New-Object System.Collections.Generic.List[string]
+    $retry = $false
+    if ($source.Offline) {
+        $when = ''
+        if ($source.DownloadedAt) { $when = ' from ' + $source.DownloadedAt.ToLocalTime().ToString('g') }
+        $messages.Add(('Showing the cached copy{0} ({1}). {2}' -f $when, (Get-ScriptHubSourceRefText -Source $source), $source.Error))
+        $retry = $true
+    }
+    foreach ($warning in @($source.Warnings)) { $messages.Add($warning) }
+    if (@($source.Skipped).Count -gt 0) {
+        $messages.Add(('{0} file(s) have paths too long for Windows and were not extracted, e.g. {1}' -f @($source.Skipped).Count, @($source.Skipped)[0]))
+    }
+    $ui.BtnBannerRetry.Visibility = $(if ($retry) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+    $ui.TxtBanner.Text = ($messages -join "`n")
+    $ui.Banner.Visibility = $(if ($messages.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
 }
 
 function Invoke-ScriptHubThemeToggle {

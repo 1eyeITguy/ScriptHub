@@ -12,7 +12,7 @@
     PowerShellVersion    = '5.1'
     CompatiblePSEditions = @('Desktop', 'Core')
 
-    FunctionsToExport    = @('Start-ScriptHub')
+    FunctionsToExport    = @('Start-ScriptHub', 'Clear-ScriptHubCache', 'Update-ScriptHubHashes')
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @()

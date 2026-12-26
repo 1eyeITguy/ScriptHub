@@ -4,10 +4,11 @@ function Start-ScriptHub {
         Opens the ScriptHub script browser.
 
     .DESCRIPTION
-        Browse a scripts folder as a tree, read the code, and (in later builds) run a script
-        elevated with one click. Works on Windows PowerShell 5.1 and PowerShell 7.
+        Browse a GitHub repo (or a local folder) of scripts as a tree, read the code, and run a script
+        in a new, optionally elevated, PowerShell window. Works on Windows PowerShell 5.1 and PowerShell 7.
 
-        This Alpha build supports -LocalPath only; the GitHub source (-Owner/-Repo) arrives in phase 4.
+        GitHub repos are downloaded as a zip (no git needed) into %LOCALAPPDATA%\ScriptHub\cache. When
+        GitHub can't be reached, the last downloaded copy is shown with an "offline" banner.
 
     .PARAMETER Owner
         GitHub user or organization that owns the scripts repo.
@@ -22,7 +23,8 @@ function Start-ScriptHub {
         Subfolder to treat as the root of the tree (for example 'scripts').
 
     .PARAMETER Token
-        GitHub token for private repos. Defaults to $env:GITHUB_TOKEN.
+        GitHub token for private repos (read access to contents is enough). Defaults to $env:GITHUB_TOKEN.
+        Only sent to github.com / api.github.com, never stored.
 
     .PARAMETER LocalPath
         Browse a local folder instead of GitHub.
@@ -43,13 +45,19 @@ function Start-ScriptHub {
         Returns the summary object (with -Headless, or after the window closes).
 
     .EXAMPLE
+        Start-ScriptHub -Owner contoso -Repo it-scripts
+
+    .EXAMPLE
+        Start-ScriptHub -Owner contoso -Repo it-scripts -Ref v2.1 -Path scripts
+
+    .EXAMPLE
         Start-ScriptHub -LocalPath C:\MyScripts
 
     .EXAMPLE
         Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless -PassThru
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Opens a window; changes no system state.')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'GitHub and update-check parameters are part of the public contract; implemented in later phases.')]
+
     [CmdletBinding(DefaultParameterSetName = 'GitHub')]
     param(
         [Parameter(Mandatory = $true, ParameterSetName = 'GitHub')]
@@ -75,7 +83,7 @@ function Start-ScriptHub {
         [ValidateSet('Dark', 'Light', 'System')]
         [string]$Theme,
 
-        [string[]]$Include = $script:DefaultInclude,
+        [string[]]$Include,
 
         [switch]$NoUpdateCheck,
 
@@ -84,31 +92,53 @@ function Start-ScriptHub {
         [switch]$PassThru
     )
 
+    # Get-ScriptHubSource arguments (also kept by the window for Refresh / Retry).
+    $sourceArguments = @{}
     if ($PSCmdlet.ParameterSetName -eq 'GitHub') {
-        $exception = New-Object System.NotImplementedException -ArgumentList 'The GitHub source (-Owner/-Repo) is not available in this Alpha build yet. Use -LocalPath to browse a local folder.'
-        $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.GitHubNotImplemented', ([System.Management.Automation.ErrorCategory]::NotImplemented), $Owner))
+        try { Assert-ScriptHubRepoName -Owner $Owner -Repo $Repo -Ref $Ref }
+        catch {
+            $exception = New-Object System.ArgumentException -ArgumentList $_.Exception.Message
+            $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.InvalidRepo', ([System.Management.Automation.ErrorCategory]::InvalidArgument), ('{0}/{1}' -f $Owner, $Repo)))
+        }
+        $sourceArguments['Owner'] = $Owner
+        $sourceArguments['Repo'] = $Repo
+        $sourceArguments['Ref'] = $Ref
+        $sourceArguments['Token'] = $Token
     }
-
-    # Resolve the folder to browse (relative paths are relative to the current PowerShell location).
-    $resolved = $null
-    try {
-        $resolved = (Resolve-Path -LiteralPath $LocalPath -ErrorAction Stop).ProviderPath
-        if ($Path) { $resolved = Join-Path $resolved $Path }
-    }
-    catch {
+    else {
         $resolved = $null
+        try { $resolved = (Resolve-Path -LiteralPath $LocalPath -ErrorAction Stop).ProviderPath } catch { $resolved = $null }
+        if (-not $resolved -or -not [System.IO.Directory]::Exists($resolved)) {
+            $exception = New-Object System.IO.DirectoryNotFoundException -ArgumentList "Folder not found: $LocalPath"
+            $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.FolderNotFound', ([System.Management.Automation.ErrorCategory]::ObjectNotFound), $LocalPath))
+        }
+        $sourceArguments['LocalPath'] = $resolved
     }
-    if (-not $resolved -or -not [System.IO.Directory]::Exists($resolved)) {
-        $shown = $LocalPath
-        if ($Path) { $shown = Join-Path $LocalPath $Path }
-        $exception = New-Object System.IO.DirectoryNotFoundException -ArgumentList "Folder not found: $shown"
-        $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.FolderNotFound', ([System.Management.Automation.ErrorCategory]::ObjectNotFound), $shown))
+    if ($Path) {
+        if (-not (Test-ScriptHubRelativePath -Path $Path)) {
+            $exception = New-Object System.ArgumentException -ArgumentList "-Path must be a folder inside the repo: $Path"
+            $PSCmdlet.ThrowTerminatingError((New-Object System.Management.Automation.ErrorRecord -ArgumentList $exception, 'ScriptHub.InvalidArgument', ([System.Management.Automation.ErrorCategory]::InvalidArgument), $Path))
+        }
+        $sourceArguments['Path'] = $Path
     }
-
-    $tree = Get-ScriptTree -Root $resolved -Include $Include
+    if ($PSBoundParameters.ContainsKey('Include')) { $sourceArguments['Include'] = $Include }
 
     if ($Headless) {
+        $source = $null
+        try { $source = Get-ScriptHubSource @sourceArguments }
+        catch { $PSCmdlet.ThrowTerminatingError((ConvertTo-ScriptHubSourceErrorRecord -Exception $_.Exception -Target ($Owner + $LocalPath))) }
+        if ($source.Offline) { Write-Warning ('GitHub could not be reached ({0}); using the cached copy of {1} @ {2}.' -f $source.Error, $source.Label, $source.Ref) }
+        foreach ($warning in @($source.Warnings)) { Write-Warning $warning }
+
+        $tree = Get-ScriptTree -Root $source.Root -Include $source.Include -Exclude $source.Exclude
         $summary = Get-ScriptHubSummary -Tree $tree
+        foreach ($property in @(
+                @('Source', $source.Kind), @('Label', $source.Label), @('Ref', $source.Ref), @('Commit', $source.Sha),
+                @('FromCache', [bool]$source.FromCache), @('ContentRoot', $source.Root),
+                @('HashFile', $(if ($source.Hashes.Found) { $source.Hashes.Path } else { '' })),
+                @('IntegrityMismatches', [string[]]@(Get-ScriptHubIntegrityMismatch -Source $source -Tree $tree)))) {
+            $summary | Add-Member -NotePropertyName $property[0] -NotePropertyValue $property[1] -Force
+        }
         foreach ($parseError in $summary.ParseErrors) {
             Write-Error -Message ('{0}:{1}:{2} {3}' -f $parseError.Path, $parseError.Line, $parseError.Column, $parseError.Message) -ErrorId 'ScriptHub.ParseError' -Category ParserError
         }
@@ -118,9 +148,11 @@ function Start-ScriptHub {
         foreach ($metadataError in $summary.MetadataErrors) {
             Write-Error -Message ('{0}: reading script metadata failed: {1}' -f $metadataError.Path, $metadataError.Message) -ErrorId 'ScriptHub.MetadataError' -Category InvalidResult
         }
+        foreach ($mismatch in $summary.IntegrityMismatches) {
+            Write-Error -Message ('{0}: does not match scripthub.hashes.json' -f $mismatch) -ErrorId 'ScriptHub.IntegrityMismatch' -Category SecurityError
+        }
         return $summary
     }
-
     if ($env:OS -ne 'Windows_NT') {
         throw 'The ScriptHub window needs Windows (WPF). Use -Headless on other platforms.'
     }
@@ -138,7 +170,11 @@ function Start-ScriptHub {
         try {
             $ps.Runspace = $runspace
             $null = $ps.AddCommand('Import-Module').AddParameter('Name', (Join-Path $script:ModuleRoot 'ScriptHub.psd1')).AddParameter('Force', $true)
-            $null = $ps.AddStatement().AddCommand('Start-ScriptHub').AddParameters($PSBoundParameters)
+            # The STA runspace has its own current location: pass the resolved folder.
+            $forward = @{}
+            foreach ($key in $PSBoundParameters.Keys) { $forward[$key] = $PSBoundParameters[$key] }
+            if ($sourceArguments.ContainsKey('LocalPath')) { $forward['LocalPath'] = $sourceArguments['LocalPath'] }
+            $null = $ps.AddStatement().AddCommand('Start-ScriptHub').AddParameters($forward)
             $output = $ps.Invoke()
             foreach ($record in $ps.Streams.Error) { Write-Error -ErrorRecord $record }
             return $output
@@ -152,14 +188,31 @@ function Start-ScriptHub {
     $settings = Read-ScriptHubSetting
     if ($PSBoundParameters.ContainsKey('Theme')) { $settings.Theme = $Theme }
 
-    $source = [pscustomobject]@{
-        Kind    = 'Local'
-        Label   = $resolved
-        Root    = $resolved
-        Include = $Include
+    $themeName = Resolve-ScriptHubTheme -Theme ([string]$settings.Theme)
+    $source = $null
+    try {
+        if ($PSCmdlet.ParameterSetName -eq 'GitHub') {
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+            # Failures are shown in the loading window with Retry; $null means the user cancelled or closed it.
+            $source = Invoke-ScriptHubSourceLoad -SourceArguments $sourceArguments -Theme $themeName -AllowRetry
+            if ($null -eq $source) {
+                Write-Verbose 'ScriptHub was closed before the scripts were downloaded.'
+                return
+            }
+        }
+        else {
+            $source = Get-ScriptHubSource @sourceArguments
+        }
+    }
+    catch {
+        $record = ConvertTo-ScriptHubSourceErrorRecord -Exception $_.Exception -Target ($Owner + $LocalPath)
+        Add-Type -AssemblyName PresentationFramework
+        $null = [System.Windows.MessageBox]::Show($record.Exception.Message, 'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+        $PSCmdlet.ThrowTerminatingError($record)
     }
 
-    Show-ScriptHubWindow -Source $source -Tree $tree -Settings $settings
+    $tree = Get-ScriptTree -Root $source.Root -Include $source.Include -Exclude $source.Exclude
+    Show-ScriptHubWindow -Source $source -Tree $tree -Settings $settings -SourceArguments $sourceArguments -NoUpdateCheck:$NoUpdateCheck
     Save-ScriptHubSetting -Settings $settings
 
     if ($PassThru) {

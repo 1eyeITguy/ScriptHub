@@ -66,17 +66,23 @@ function Get-ScriptHubRunDefault {
     param(
         [Parameter(Mandatory = $true)][pscustomobject]$Metadata,
         [Parameter(Mandatory = $true)][pscustomobject]$Environment,
-        [AllowNull()][AllowEmptyString()][string]$RememberedShell
+        [AllowNull()][AllowEmptyString()][string]$RememberedShell,
+
+        # scripthub.json "defaultShell" / "elevate": below the script's own header, above the remembered choice.
+        [AllowNull()][AllowEmptyString()][string]$RepoShell,
+        [AllowNull()]$RepoElevate
     )
 
     $pwshAvailable = -not [string]::IsNullOrEmpty($Environment.PwshPath)
     $note = ''
-    if ($Metadata.PreferredShell -eq 'powershell') { $shell = 'powershell' }
-    elseif ($Metadata.PreferredShell -eq 'pwsh') {
+    $preferred = $Metadata.PreferredShell
+    if (-not $preferred -and $RepoShell) { $preferred = $RepoShell }
+    if ($preferred -eq 'powershell') { $shell = 'powershell' }
+    elseif ($preferred -eq 'pwsh') {
         if ($pwshAvailable) { $shell = 'pwsh' }
         else {
             $shell = 'powershell'
-            $note = 'This script asks for PowerShell 7, which is not installed.'
+            $note = $(if ($Metadata.PreferredShell) { 'This script asks for PowerShell 7, which is not installed.' } else { '' })
         }
     }
     elseif ($RememberedShell -eq 'powershell') { $shell = 'powershell' }
@@ -85,6 +91,7 @@ function Get-ScriptHubRunDefault {
 
     # Already elevated (or SYSTEM): the child inherits the token, so the checkbox is fixed on.
     $elevate = [bool]$Metadata.Elevate
+    if ($null -eq $Metadata.HeaderElevate -and $RepoElevate -is [bool] -and -not $Metadata.RequiresAdmin) { $elevate = $RepoElevate }
     $locked = [bool]$Environment.IsElevated
     if ($locked) { $elevate = $true }
 
@@ -415,7 +422,11 @@ function New-ScriptHubRunHistoryEntry {
         [string[]]$ParameterNames = @(),
         [bool]$Elevated,
         [string]$Shell,
-        [string]$User
+        [string]$User,
+        [AllowNull()][AllowEmptyString()][string]$Commit,
+        [AllowNull()][AllowEmptyString()][string]$Integrity,
+        [bool]$Override = $false,
+        [bool]$FromCache = $false
     )
 
     return [ordered]@{
@@ -429,5 +440,9 @@ function New-ScriptHubRunHistoryEntry {
         elevated   = $Elevated
         shell      = $Shell
         user       = $User
+        commit     = $(if ($Commit) { $Commit } else { $null })
+        integrity  = $(if ($Integrity) { $Integrity } else { $null })   # Verified / Mismatch / NotListed / NoHashFile
+        override   = $Override                                          # "Run anyway" on a hash mismatch
+        cached     = $FromCache                                         # ran from the offline copy
     }
 }

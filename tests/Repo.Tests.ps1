@@ -57,3 +57,23 @@ Describe 'Version consistency' {
         $manifest.ModuleVersion | Should -Match '^(0\.0\.0|\d{2}\.([1-9]|1[0-2])\.([1-9]|[12]\d|3[01])\.[1-9]\d*)$'
     }
 }
+
+Describe 'Launchers' {
+    It '<Name> parses without errors' -ForEach @(@{ Name = 'launcher\launcher.ps1' }, @{ Name = 'bootstrap.ps1' }) {
+        $errors = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot $Name), [ref]$null, [ref]$errors)
+        @($errors).Count | Should -Be 0
+    }
+
+    It '<Name> downloads ScriptHub from the repo named in the manifest' -ForEach @(@{ Name = 'launcher\launcher.ps1' }, @{ Name = 'bootstrap.ps1' }) {
+        $moduleInfo = Test-ModuleManifest -Path (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psd1') -ErrorAction Stop
+        $projectRepo = ([string]$moduleInfo.PrivateData.PSData.ProjectUri) -replace '^https://github\.com/', ''
+        $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot $Name))
+        $text | Should -Match ([regex]::Escape("'$projectRepo'"))
+    }
+
+    It 'the launcher pins a ScriptHub release tag in YY.M.D.N form' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'launcher\launcher.ps1'))
+        $text | Should -Match "(?m)^\s*\`$HubVer\s*=\s*'v\d{2}\.\d{1,2}\.\d{1,2}\.\d+'"
+    }
+}

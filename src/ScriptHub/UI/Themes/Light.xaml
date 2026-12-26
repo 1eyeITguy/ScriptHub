@@ -99,4 +99,7 @@
     <SolidColorBrush x:Key="Brush.Badge.Reboot" Color="#8A6D00"/>
     <SolidColorBrush x:Key="Brush.Badge.ReadOnly" Color="#388A34"/>
     <SolidColorBrush x:Key="Brush.Badge.Tag" Color="#424242"/>
+    <SolidColorBrush x:Key="Brush.Badge.Verified" Color="#388A34"/>
+    <SolidColorBrush x:Key="Brush.Badge.Mismatch" Color="#A1260D"/>
+    <SolidColorBrush x:Key="Brush.Badge.Unlisted" Color="#424242"/>
 </ResourceDictionary>

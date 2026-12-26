@@ -42,6 +42,11 @@ function Get-ScriptHubDefaultSetting {
         TreeWidth    = 300
         MarkdownMode = 'Source'
         RunShell     = $null      # 'pwsh' / 'powershell': last Run bar choice
+        LastUpdateCheck    = ''   # update notice (SPEC 16.5)
+        LatestVersion      = ''
+        LatestVersionUrl   = ''
+        LatestIsPrerelease = $false
+        SkippedVersion     = ''
     }
 }
 

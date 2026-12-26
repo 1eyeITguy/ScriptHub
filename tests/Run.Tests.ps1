@@ -477,3 +477,11 @@ Describe 'Run history' {
         $kept[-1] | Should -Be '{"n":601}'
     }
 }
+
+Describe 'Help text and the scripthub header' {
+    It 'keeps a header line right after the help block out of the synopsis' {
+        $info = Get-Info -Text "<#`n.SYNOPSIS`n    Shows things.`n#>`n# scripthub: tags=readonly`nGet-Date"
+        $info.Synopsis | Should -Be 'Shows things.'
+        $info.Tags | Should -Contain 'readonly'
+    }
+}

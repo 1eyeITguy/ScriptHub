@@ -11,8 +11,9 @@ point it at their own scripts repo.
 It runs on **Windows PowerShell 5.1 and PowerShell 7 with the same features**. Supporting 5.1 is required
 because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
-> **Alpha.** This build browses a **local folder**, shows files with syntax highlighting and a Markdown
-> preview, and runs scripts (with a parameter form). The GitHub source comes in the next phase
+> **Alpha.** This build browses a **GitHub repo or a local folder**, shows files with syntax highlighting and
+> a Markdown preview, and runs scripts (with a parameter form). There is no published release yet, so for now
+> run it from a clone (below). Favorites/recent, edit mode and the PowerShell Gallery package come later
 > (see [the spec](docs/design/SPEC.md)).
 
 ## Requirements
@@ -27,27 +28,40 @@ because OOBE (Shift+F10 during Windows setup) only has 5.1.
 git clone https://github.com/1eyeITguy/ScriptHub.git
 cd ScriptHub
 Import-Module .\src\ScriptHub\ScriptHub.psd1 -Force
+
+# A GitHub repo (downloaded as a zip; no git needed)
+Start-ScriptHub -Owner contoso -Repo it-scripts
+Start-ScriptHub -Owner contoso -Repo it-scripts -Path scripts -Ref v2.1
+
+# A local folder
 Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts
 ```
 
 If the execution policy blocks the import (Restricted is the default on clean installs), run
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` first. It only affects that session.
 
-The `iex (irm scripts.learningittogether.com)` one-liner and the PowerShell Gallery install come later
-(phase 4 and the stable release).
+Once releases are published, ScriptHub can also start with no install at all:
+
+- your own one-line launcher, `iex (irm https://scripts.example.com)`: see [docs/launchers.md](docs/launchers.md)
+- the generic bootstrap:
+  `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts`
+
+The PowerShell Gallery install comes with the first stable release.
 
 ## Parameters
 
 | Parameter | Default | Notes |
 |---|---|---|
-| `-LocalPath` | | Browse a local folder |
-| `-Path` | root | Subfolder to treat as the root of the tree, e.g. `scripts` |
+| `-Owner`, `-Repo` | | GitHub user/organization and repo |
+| `-Ref` | default branch | Branch, tag or commit SHA. Pin to a tag or SHA for safety |
+| `-Token` | `$env:GITHUB_TOKEN` | For private repos. Sent only to GitHub, never stored |
+| `-LocalPath` | | Browse a local folder instead |
+| `-Path` | root (or `scripthub.json`) | Subfolder to treat as the root of the tree, e.g. `scripts` |
 | `-Include` | `*.ps1,*.md,*.sh,*.xml,*.json` | File globs to show |
 | `-Theme` | last used, else `Dark` | `Dark`, `Light` or `System` |
 | `-Headless` | off | Build the tree and parse the scripts without a window; returns a summary object |
 | `-PassThru` | off | Return the summary object (also after the window closes) |
-| `-Owner`, `-Repo`, `-Ref`, `-Token` | | GitHub source: **not available yet** (phase 4) |
-| `-NoUpdateCheck` | off | Update notice: not available yet |
+| `-NoUpdateCheck` | off | No update notice. Also `$env:SCRIPTHUB_NO_UPDATE_CHECK = 1` |
 
 Headless example (used by CI):
 
@@ -68,6 +82,53 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
 - VS Code Dark+ / Light+ themes, toggled live from the toolbar
 - Remembers theme, Markdown mode, Run shell, window size/position and tree width (`%LOCALAPPDATA%\ScriptHub\settings.json`)
 - Runs `.ps1` scripts in a new PowerShell window (see below), with badges and a parameter form
+
+## GitHub repos
+
+- The repo is downloaded as one zip (no git, no API rate limit for public repos) in the background, with a
+  progress window. The default branch is asked from the GitHub API, falling back to `main`, then `master`.
+- The status bar shows `owner/repo @ ref (commit)`; hover it for the full commit SHA and the download time.
+- Private repos: pass `-Token` (or set `GITHUB_TOKEN`). A fine-grained token with read access to the repo's
+  contents is enough.
+- **Offline cache.** Each download is kept in `%LOCALAPPDATA%\ScriptHub\cache` (3 refs per repo). When GitHub
+  can't be reached, ScriptHub opens the last copy with a banner and a **Retry** button; the run confirmation
+  says it is a cached copy. With no cached copy you get the reason and Retry. `Clear-ScriptHubCache` removes it.
+- `F5` / **Refresh** downloads the repo again.
+
+### `scripthub.json` (optional, at the repo root)
+
+Lets a repo owner set how ScriptHub presents the repo, so users only pass `-Owner` and `-Repo`:
+
+```json
+{
+  "title": "Contoso IT scripts",
+  "path": "scripts",
+  "include": ["*.ps1", "*.md"],
+  "exclude": ["**/draft/**"],
+  "defaultShell": "pwsh",
+  "elevate": true,
+  "confirmBeforeRun": true,
+  "integrity": { "requirePinnedRef": false, "requireHashes": false }
+}
+```
+
+Every key is optional; invalid values are ignored with a banner. `-Path` and `-Include` on the command line win.
+See [docs/scripthub-json.md](docs/scripthub-json.md).
+
+### Integrity: `scripthub.hashes.json` (optional)
+
+Run `Update-ScriptHubHashes -Path <repo or scripts folder>` and commit the file it writes. ScriptHub then checks
+each script when you select it:
+
+| Status | Meaning |
+|---|---|
+| **Verified** | The file matches its SHA256 |
+| **Hash mismatch** | It doesn't. Running needs an explicit **Run anyway**, which is recorded in the history |
+| **Not listed** | The file is not in the hash file |
+
+`"integrity": { "requireHashes": true }` blocks unlisted files, and `"requirePinnedRef": true` blocks running from
+a branch (use `-Ref <tag or SHA>`). Hashes catch changes in transit or in the cache; they don't stop someone who
+can push to the repo and update the hash file too, so protect the branch and pin a tag or commit.
 
 ## Running scripts
 
@@ -133,7 +194,7 @@ it), so it doesn't mark a script as 5.1-only.
 | Key | Action |
 |---|---|
 | Up / Down, Left / Right | Move in the tree, collapse / expand folders |
-| `F5` | Refresh the tree |
+| `F5` | Refresh the tree (GitHub: download again) |
 | `Ctrl+C` | Copy the selection, or the whole file when nothing is selected |
 | `Ctrl+Enter` | Run the selected script (with confirmation) |
 
