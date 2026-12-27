@@ -46,7 +46,7 @@ Invalid values are ignored and listed in a banner; a broken file is ignored as a
 Generate it with ScriptHub:
 
 ```powershell
-Import-Module ScriptHub   # or .\src\ScriptHub\ScriptHub.psd1 from a clone
+Import-Module .\src\ScriptHub\ScriptHub.psd1            # from a clone of ScriptHub
 Update-ScriptHubHashes -Path C:\src\it-scripts            # the repo root
 Update-ScriptHubHashes -Path C:\src\it-scripts\scripts    # or the folder you pass to -Path
 ```
@@ -85,18 +85,20 @@ jobs:
   hashes:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check scripthub.hashes.json
         shell: pwsh
         run: |
-          Install-Module ScriptHub -Scope CurrentUser -Force
+          $tag = 'v26.12.26.3'   # a ScriptHub release
+          Invoke-WebRequest "https://github.com/1eyeITguy/ScriptHub/archive/refs/tags/$tag.zip" -OutFile "$env:RUNNER_TEMP/scripthub.zip"
+          Expand-Archive "$env:RUNNER_TEMP/scripthub.zip" "$env:RUNNER_TEMP/scripthub"
+          Import-Module (Get-ChildItem "$env:RUNNER_TEMP/scripthub" -Recurse -Filter ScriptHub.psd1).FullName
           Update-ScriptHubHashes -Path .
           git diff --exit-code -- scripthub.hashes.json
           if ($LASTEXITCODE) { throw 'scripthub.hashes.json is out of date: run Update-ScriptHubHashes -Path . and commit it.' }
 ```
 
-(Until ScriptHub is on the PowerShell Gallery, replace the `Install-Module` line with a download of a release,
-as the launcher does.)
+If your `scripthub.hashes.json` is in a subfolder, use that folder for `-Path` and in the `git diff` line.
 
 ### What hashes do and don't protect
 

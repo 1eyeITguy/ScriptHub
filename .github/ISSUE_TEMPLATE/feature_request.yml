@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for ScriptHub
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task or problem, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Every feature has to work the same in Windows PowerShell 5.1 and PowerShell 7.

@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in ScriptHub is broken or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't report security problems here: see [SECURITY.md](https://github.com/1eyeITguy/ScriptHub/blob/main/SECURITY.md).
+        Issues are public. Remove tokens, user names and internal repo or server names first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: ScriptHub details
+      description: In ScriptHub press F1, then "Copy details", and paste here. If the window doesn't open, give the version the launcher printed.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: Run winver.
+      placeholder: Windows 11 24H2, build 26100.1234
+    validations:
+      required: true
+  - type: dropdown
+    id: shell
+    attributes:
+      label: ScriptHub was started from
+      options:
+        - PowerShell 7
+        - Windows PowerShell 5.1
+    validations:
+      required: true
+  - type: dropdown
+    id: launch
+    attributes:
+      label: How did you start it?
+      options:
+        - A launcher (iex (irm ...))
+        - bootstrap.ps1
+        - A clone or a downloaded copy (Import-Module)
+        - Other (say how above)
+    validations:
+      required: true
+  - type: dropdown
+    id: context
+    attributes:
+      label: Where was it running?
+      options:
+        - A normal desktop session
+        - OOBE (Shift+F10 during Windows setup)
+        - As SYSTEM
+        - Other (say where above)
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Console output
+      description: Any error text from the console ScriptHub was started in.
+      render: text

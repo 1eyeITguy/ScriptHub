@@ -11,10 +11,10 @@ point it at their own scripts repo.
 It runs on **Windows PowerShell 5.1 and PowerShell 7 with the same features**. Supporting 5.1 is required
 because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
-> **Alpha.** This build browses a **GitHub repo or a local folder**, shows files with syntax highlighting and
-> a Markdown preview, and runs scripts (with a parameter form). Start it with no install through a launcher or
-> the bootstrap (below), or from a clone. Tree search and Favorites/Recent are in; edit mode and the PowerShell Gallery package come later
-> (see [the spec](docs/design/SPEC.md)).
+![ScriptHub: the script tree on the left, a script with syntax highlighting, its parameter form and the Run bar](docs/images/scripthub.png)
+
+> **Alpha.** Expect rough edges and changes. The `main` branch is ahead of the newest release: see
+> [Unreleased](CHANGELOG.md#unreleased) for what isn't in a release yet.
 
 ## Requirements
 
@@ -22,7 +22,24 @@ because OOBE (Shift+F10 during Windows setup) only has 5.1.
 - PowerShell 7 (recommended) or Windows PowerShell 5.1
 - No admin rights needed to open the window
 
-## Quick start (development build)
+## Quick start
+
+Nothing to install. In PowerShell 7 or Windows PowerShell 5.1, with your own `-Owner` and `-Repo`:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts
+```
+
+This downloads the newest ScriptHub [release](https://github.com/1eyeITguy/ScriptHub/releases) to a temporary folder and
+opens your repo. Add `-HubVer main` for the latest code instead.
+
+No scripts repo yet? Try the samples in this one: `-Owner 1eyeITguy -Repo ScriptHub -Path tests/fixtures/sample-scripts`.
+`Tools/Show-Parameters.ps1` is safe to run; the scripts in `Install` really install software.
+
+**For your team**, make a one-line launcher such as `iex (irm https://scripts.example.com)`. It also works in Windows
+OOBE (Shift+F10), and offline after the first launch: see [docs/launchers.md](docs/launchers.md).
+
+### From a clone
 
 ```powershell
 git clone https://github.com/1eyeITguy/ScriptHub.git
@@ -34,19 +51,10 @@ Start-ScriptHub -Owner contoso -Repo it-scripts
 Start-ScriptHub -Owner contoso -Repo it-scripts -Path scripts -Ref v2.1
 Start-ScriptHub -Owner contoso -Repo it-scripts/scripts         # same as -Path scripts
 
-# A local folder
+# A local folder or network share
 Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts
-Start-ScriptHub -LocalPath \\fileserver\it\scripts                # network share
+Start-ScriptHub -LocalPath \\fileserver\it\scripts
 ```
-
-If the execution policy blocks the import (Restricted is the default on clean installs), run
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` first. It only affects that session.
-
-ScriptHub can also start with no install at all (it downloads a [release](https://github.com/1eyeITguy/ScriptHub/releases)):
-
-- your own one-line launcher, `iex (irm https://scripts.example.com)`: see [docs/launchers.md](docs/launchers.md)
-- the generic bootstrap:
-  `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts`
 
 The PowerShell Gallery install comes with the first stable release.
 
@@ -71,7 +79,7 @@ Headless example (used by CI):
 Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-List
 ```
 
-## Features so far
+## Features
 
 - Folder tree: folders first, alphabetical, empty folders hidden, hidden files and dot-folders (`.git`, `.github`,
   `.vscode`) skipped, resizable pane
@@ -197,6 +205,25 @@ parameter sets get a set chooser. Values are remembered per script until you clo
 Values reach the script exactly as typed, including quotes, spaces and `$`. They are never put on a
 command line: ScriptHub serializes them next to a small generated wrapper that splats them into the script.
 
+### Writing scripts for ScriptHub
+
+Any `.ps1` works as it is. ScriptHub picks up these standard PowerShell features:
+
+```powershell
+<#
+.SYNOPSIS
+    Shown under the script's name, and searchable.
+.PARAMETER Site
+    Becomes the tooltip of the Site field.
+#>
+#Requires -RunAsAdministrator
+# scripthub: tags=reboot,network
+param(
+    [Parameter(Mandatory)][ValidateSet('East', 'West')][string]$Site,   # a required drop-down
+    [switch]$Force                                                      # a check box
+)
+```
+
 ### Badges and the `# scripthub:` header
 
 Badges show on tree rows and in the header next to the script's `.SYNOPSIS`. They also preselect the Run bar:
@@ -231,6 +258,22 @@ it), so it doesn't mark a script as 5.1-only.
 | `Ctrl+F` | Find in the file (`Enter` / `F3` next, `Shift+Enter` / `Shift+F3` previous, `Esc` closes) |
 | `Ctrl+E` | Edit a copy of the file / Revert to the original |
 | `F1` | About ScriptHub (version, links, Copy details for bug reports) |
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| "Running scripts is disabled on this system" when importing from a clone | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` first. It affects only that session; launchers and the bootstrap do it for you. A policy set by Group Policy can't be overridden this way |
+| An "offline" banner | GitHub couldn't be reached, so you see the last downloaded copy. Press **Retry** when you are back online |
+| The repo isn't found | Check `-Owner` and `-Repo`. A private repo needs `-Token` or `GITHUB_TOKEN` |
+| "Run cancelled" | The UAC prompt was declined. Press **Run** again, or untick **Run elevated** if the script doesn't need admin |
+| PowerShell 7 is greyed out | It isn't installed (`winget install --id Microsoft.PowerShell`), or the script asks for Windows PowerShell |
+| **Run** is disabled | The reason shows in the Run bar, for example an empty required parameter or a missing shell |
+| An elevated script can't open a mapped drive | Elevated windows don't see your mapped drives. Use the UNC path (`\\server\share`) in the script |
+
+ScriptHub's window needs an STA thread and arranges that itself, so no `-STA` switch is needed.
+
+Still stuck? Press `F1`, then **Copy details**, and [open an issue](https://github.com/1eyeITguy/ScriptHub/issues/new/choose).
 
 ## Development
 

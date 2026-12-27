@@ -1,6 +1,7 @@
 # Contributing to ScriptHub
 
 Thanks for helping. ScriptHub is a small community project, so keep changes focused and easy to review.
+Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## The one hard rule: Windows PowerShell 5.1
 
