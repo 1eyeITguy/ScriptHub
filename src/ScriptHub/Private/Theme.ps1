@@ -33,7 +33,51 @@ function Get-ScriptHubThemeDictionary {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][ValidateSet('Dark', 'Light')][string]$Theme)
 
-    return (Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot ('UI\Themes\{0}.xaml' -f $Theme)))
+    $dictionary = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot ('UI\Themes\{0}.xaml' -f $Theme))
+    if ([System.Windows.SystemParameters]::HighContrast) { Set-ScriptHubHighContrastBrush -Dictionary $dictionary }
+    return $dictionary
+}
+
+function Get-ScriptHubHighContrastRole {
+    # Which system color a theme brush becomes under Windows High Contrast: Window (backgrounds), Highlight
+    # (selection, hover, accent), HighlightText, HotTrack (links), Match (find highlights) or WindowText.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][string]$Key)
+
+    $name = $Key -replace '^Brush\.', ''
+    if ($name -match '^(SelectionText|AccentText)$') { return 'HighlightText' }
+    if ($name -match '^(Find(Match|Current))$') { return 'Match' }
+    if ($name -match '^(Selection|SelectionInactive|TextSelection|Hover|Focus|Accent|AccentHover|ButtonHover|ToolbarButtonHover|SegmentChecked|ScrollThumbActive|FindCurrentBorder)$') { return 'Highlight' }
+    if ($name -match '^(Md\.Link|Syntax\.Link)$') { return 'HotTrack' }
+    if ($name -match '^(Background|Sidebar|Toolbar|Header|Editor|Input|Button|Popup|ToolTip|RunBar|StatusBar|Segment|Toast|Badge|Md\.CodeBlock|Md\.CodeInline|Md\.TableHeader)$') { return 'Window' }
+    return 'WindowText'   # text, borders, icons, syntax colors, badges, scroll thumbs
+}
+
+function Set-ScriptHubHighContrastBrush {
+    # Windows High Contrast: every theme brush becomes the matching system color, so the user's scheme applies.
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes a resource dictionary in memory.')]
+    param([Parameter(Mandatory = $true)][System.Windows.ResourceDictionary]$Dictionary)
+
+    $colors = @{
+        Window        = [System.Windows.SystemColors]::WindowColor
+        WindowText    = [System.Windows.SystemColors]::WindowTextColor
+        Highlight     = [System.Windows.SystemColors]::HighlightColor
+        HighlightText = [System.Windows.SystemColors]::HighlightTextColor
+        HotTrack      = [System.Windows.SystemColors]::HotTrackColor
+    }
+    foreach ($key in @($Dictionary.Keys)) {
+        if ($Dictionary[$key] -isnot [System.Windows.Media.SolidColorBrush]) { continue }
+        $role = Get-ScriptHubHighContrastRole -Key ([string]$key)
+        if ($role -eq 'Match') {
+            $brush = New-Object System.Windows.Media.SolidColorBrush -ArgumentList $colors.Highlight
+            $brush.Opacity = 0.45   # drawn over the text
+        }
+        else { $brush = New-Object System.Windows.Media.SolidColorBrush -ArgumentList $colors[$role] }
+        $brush.Freeze()
+        $Dictionary[$key] = [System.Windows.Media.SolidColorBrush]$brush   # unwrapped: WPF rejects the PSObject
+    }
 }
 
 function Initialize-ScriptHubResourceDictionary {
@@ -86,6 +130,7 @@ function Set-ScriptHubWindowChrome {
 
     $Window.Resources['ScriptHub.Theme'] = $Theme
     $handle = (New-Object System.Windows.Interop.WindowInteropHelper -ArgumentList $Window).Handle
+    if ([System.Windows.SystemParameters]::HighContrast) { return }   # the system draws the title bar
     if ($handle -ne [IntPtr]::Zero) {
         Set-ScriptHubTitleBar -Handle $handle -Dark ($Theme -eq 'Dark')
     }

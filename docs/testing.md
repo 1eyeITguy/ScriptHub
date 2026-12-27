@@ -1,0 +1,42 @@
+# Manual test pass
+
+The automated tests (Pester in both shells, PSScriptAnalyzer, CI) cover the logic. This list covers what needs a
+real machine: run it before a Beta or Stable release. To test the latest code without a release, use a launcher
+with `$HubVer = 'main'`.
+
+## Machines
+
+Run the **Every machine** list on each of:
+
+- [ ] Windows 11, PowerShell 7
+- [ ] Windows 11, Windows PowerShell 5.1
+- [ ] Windows 10, Windows PowerShell 5.1
+- [ ] OOBE VM: at the region screen press Shift+F10, type `powershell`. Default Restricted policy, no `pwsh`
+
+## Every machine
+
+- [ ] `iex (irm <your launcher URL>)` opens the window within about 10 s; the console shows the check-mark steps
+- [ ] Tree: expand and collapse with the keyboard; select scripts, Markdown, JSON, a large file and a binary file
+- [ ] Search names (`Ctrl+Shift+F`), then search inside files; open a result: Find is filled in
+- [ ] Find in file (`Ctrl+F`): `F3` / `Shift+F3`, match case, whole word, regex; `Esc` closes
+- [ ] Run a script with parameters (text with quotes, spaces and `$`, a switch, a dropdown): values arrive intact
+- [ ] Cancel the UAC prompt: the window shows "Run cancelled" and keeps working
+- [ ] Edit (`Ctrl+E`): change a value, Run: the edited copy runs and the confirmation says "Edited: Yes"
+- [ ] With edits, select another file: you are asked first; No keeps the edits
+- [ ] Revert restores the original; Copy copies the original again
+- [ ] Open in VS Code (if installed) and Open on GitHub
+- [ ] Theme toggle; close and reopen: theme, window size, last file, Favorites and Recent are kept
+- [ ] ... menu: Clear downloaded copies, then Refresh: the repo downloads again
+- [ ] Disconnect the network and launch again: the cached copy opens with the offline banner
+
+## OOBE only
+
+- [ ] Launch with no network: a clear message, nothing crashes. Join Wi-Fi, run the line again: it works
+- [ ] Runs as `defaultuser0`; settings go to `%TEMP%\ScriptHub` if the profile isn't writable
+- [ ] The Windows PowerShell 5.1 option is preselected and the PowerShell 7 option is disabled
+
+## Once
+
+- [ ] As SYSTEM (`psexec -s -i powershell`): the window opens, "Elevated: SYSTEM", Run makes no UAC prompt
+- [ ] Windows High Contrast on (Settings > Accessibility > Contrast themes): ScriptHub uses the contrast colors
+- [ ] A launcher copied from the template for a different repo (`$Owner`, `$Repo`, `$Path`) works the same

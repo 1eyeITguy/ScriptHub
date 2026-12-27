@@ -21,6 +21,8 @@ BeforeAll {
     $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture '.git')
     [System.IO.File]::WriteAllText((Join-Path $script:Fixture '.git\config.json'), '{}')
     [System.IO.File]::WriteAllText((Join-Path $script:Fixture '.github.json'), '{}')
+    $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture '.vscode')
+    [System.IO.File]::WriteAllText((Join-Path $script:Fixture '.vscode\settings.json'), '{}')
 
     # Large (~1 MB) script and a binary file disguised as .ps1.
     $line = '# ' + ('x' * 98) + "`r`n"
@@ -79,9 +81,10 @@ Describe 'Get-ScriptTree' {
         $names | Should -Not -Contain 'Docs'
     }
 
-    It 'skips .git*, hidden files and non-included extensions' {
+    It 'skips dot-names, hidden files and non-included extensions' {
         $script:AllFiles | Should -Not -Contain 'Install/hidden.ps1'
         $script:AllFiles | Should -Not -Contain '.github.json'
+        $script:AllFiles | Should -Not -Contain '.vscode/settings.json'
         ($script:AllFiles | Where-Object { $_ -like '.git/*' }) | Should -BeNullOrEmpty
         ($script:AllFiles | Where-Object { $_ -like '*.txt' }) | Should -BeNullOrEmpty
     }

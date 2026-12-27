@@ -73,8 +73,8 @@ Describe 'Launchers' {
         $text | Should -Match ([regex]::Escape("'$projectRepo'"))
     }
 
-    It 'the launcher pins a ScriptHub release tag in YY.M.D.N form' {
+    It 'the launcher sets $HubVer to a release tag in YY.M.D.N form, main, or blank' {
         $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'launcher\launcher.ps1'))
-        $text | Should -Match "(?m)^\s*\`$HubVer\s*=\s*'v\d{2}\.\d{1,2}\.\d{1,2}\.\d+'"
+        $text | Should -Match "(?m)^\s*\`$HubVer\s*=\s*'(v\d{2}\.\d{1,2}\.\d{1,2}\.\d+|main|)'"
     }
 }

@@ -20,7 +20,8 @@ param(
     [string[]]$Include,
     [switch]$NoUpdateCheck,
 
-    # ScriptHub release tag (e.g. v26.12.26.3). Default: the newest release, or the main branch if there is none.
+    # ScriptHub release tag (e.g. v26.12.26.3), or main for the latest code. Default: the newest release, or the
+    # main branch if there is none.
     [string]$HubVer
 )
 
@@ -34,7 +35,10 @@ $userAgent = 'ScriptHub-bootstrap'
 
 if ($HubVer -and $HubVer -notmatch '^[A-Za-z0-9._-]+$') { throw "Invalid -HubVer: $HubVer" }
 $archive = ''
-if ($HubVer) {
+if ($HubVer -eq 'main') {
+    $archive = 'https://github.com/{0}/archive/refs/heads/main.zip' -f $hubRepo
+}
+elseif ($HubVer) {
     $archive = 'https://github.com/{0}/archive/refs/tags/{1}.zip' -f $hubRepo, $HubVer
 }
 else {

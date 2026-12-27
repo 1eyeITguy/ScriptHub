@@ -74,12 +74,13 @@ function Test-ScriptTreeExclude {
 }
 
 function Test-ScriptTreeSkip {
-    # True for entries the tree never shows: .git*, hidden/system items and reparse points (avoids junction loops).
+    # True for entries the tree never shows: dot-names (.git, .github, .vscode: hidden by convention, and a GitHub
+    # zip doesn't keep the Hidden attribute), hidden/system items and reparse points (avoids junction loops).
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory = $true)][System.IO.FileSystemInfo]$Item)
 
-    if ($Item.Name.StartsWith('.git', [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ($Item.Name.StartsWith('.')) { return $true }
     $attributes = $Item.Attributes
     $skipMask = [System.IO.FileAttributes]::Hidden -bor [System.IO.FileAttributes]::System -bor [System.IO.FileAttributes]::ReparsePoint
     return (($attributes -band $skipMask) -ne 0)

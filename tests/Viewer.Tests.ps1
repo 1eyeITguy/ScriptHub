@@ -71,6 +71,32 @@ Describe 'WPF document builders' -Skip:(-not $isSta) {
         $result.LineHeight | Should -Be 20
     }
 
+    It 'maps every theme brush to a system color under High Contrast' {
+        $result = InModuleScope ScriptHub {
+            foreach ($theme in 'Dark', 'Light') {
+                $dictionary = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot ('UI\Themes\{0}.xaml' -f $theme))
+                Set-ScriptHubHighContrastBrush -Dictionary $dictionary
+                $system = @([System.Windows.SystemColors]::WindowColor, [System.Windows.SystemColors]::WindowTextColor, [System.Windows.SystemColors]::HighlightColor,
+                    [System.Windows.SystemColors]::HighlightTextColor, [System.Windows.SystemColors]::HotTrackColor)
+                [pscustomobject]@{
+                    Theme      = $theme
+                    Unmapped   = @($dictionary.Keys | Where-Object { $dictionary[$_] -is [System.Windows.Media.SolidColorBrush] -and $system -notcontains $dictionary[$_].Color })
+                    Background = $dictionary['Brush.Background'].Color -eq [System.Windows.SystemColors]::WindowColor
+                    Text       = $dictionary['Brush.Syntax.Keyword'].Color -eq [System.Windows.SystemColors]::WindowTextColor
+                    Selection  = $dictionary['Brush.Selection'].Color -eq [System.Windows.SystemColors]::HighlightColor
+                    SelText    = $dictionary['Brush.SelectionText'].Color -eq [System.Windows.SystemColors]::HighlightTextColor
+                }
+            }
+        }
+        foreach ($entry in $result) {
+            $entry.Unmapped | Should -BeNullOrEmpty
+            $entry.Background | Should -BeTrue
+            $entry.Text | Should -BeTrue
+            $entry.Selection | Should -BeTrue
+            $entry.SelText | Should -BeTrue
+        }
+    }
+
     It 'builds a Markdown preview of the fixture README with every block type' {
         $summary = InModuleScope ScriptHub -Parameters @{ Root = $fixture } {
             param($Root)

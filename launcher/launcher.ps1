@@ -11,7 +11,7 @@
     $Owner  = 'your-github-user'    # owner of the scripts repo
     $Repo   = 'my-scripts'          # the scripts repo
     $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
-    $HubVer = 'v26.12.26.3'         # pinned ScriptHub release tag (YY.M.D.N), or '' for the newest release
+    $HubVer = ''                    # ScriptHub release tag to pin (e.g. 'v26.12.26.3'), '' = newest release, 'main' = latest code
     $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
 
     $HubRepo = '1eyeITguy/ScriptHub'
@@ -56,7 +56,7 @@
     if (-not $dataRoot) { throw 'ScriptHub: no writable folder in LOCALAPPDATA or TEMP.' }
     $moduleHome = Join-Path $dataRoot 'module'
 
-    # 1. Download the pinned ScriptHub release (no PSGallery, NuGet provider or admin needed).
+    # 1. Download ScriptHub (no PSGallery, NuGet provider or admin needed).
     $work = Join-Path $env:TEMP ('shub-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $zip = $work + '.zip'
     $manifest = $null
@@ -70,8 +70,10 @@
             $HubVer = [string]$latest.tag_name
             Write-Step ('Newest ScriptHub release: {0}' -f $HubVer)
         }
+        if ($HubVer -notmatch '^[A-Za-z0-9._-]+$') { throw ('Invalid $HubVer: {0}' -f $HubVer) }
+        $kind = $(if ($HubVer -eq 'main') { 'heads' } else { 'tags' })   # 'main' follows the main branch (not a release)
         Write-Busy ('Downloading ScriptHub {0}' -f $HubVer)
-        Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/{0}/archive/refs/tags/{1}.zip' -f $HubRepo, $HubVer) -OutFile $zip -UserAgent 'ScriptHub-launcher'
+        Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/{0}/archive/refs/{1}/{2}.zip' -f $HubRepo, $kind, $HubVer) -OutFile $zip -UserAgent 'ScriptHub-launcher'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $work)   # .NET 4.6.2+ rejects paths outside $work
         $manifest = Get-ChildItem -LiteralPath $work -Filter 'ScriptHub.psd1' -Recurse | Select-Object -First 1

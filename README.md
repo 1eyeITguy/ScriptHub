@@ -73,7 +73,8 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
 
 ## Features so far
 
-- Folder tree: folders first, alphabetical, empty folders hidden, `.git*` and hidden files skipped, resizable pane
+- Folder tree: folders first, alphabetical, empty folders hidden, hidden files and dot-folders (`.git`, `.github`,
+  `.vscode`) skipped, resizable pane
 - Code viewer: read-only, VS Code-style syntax highlighting with line numbers
   - PowerShell (`.ps1`, `.psm1`, `.psd1`) via the real PowerShell parser
   - JSON, XML/`.config`, shell scripts (`.sh`) and Markdown source
@@ -233,7 +234,7 @@ it), so it doesn't mark a script as 5.1-only.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/testing.md](docs/testing.md) for the manual test pass. In short:
 
 ```powershell
 # Tests: run under BOTH shells

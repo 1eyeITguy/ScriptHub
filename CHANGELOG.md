@@ -18,9 +18,16 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 - Toolbar **...** menu: Clear downloaded copies (keeps the one on screen) and Open ScriptHub data folder.
 - `scripthub.json` `folders`: an icon and a description per folder.
 - Dark title bar in the dark theme, and a ScriptHub window and taskbar icon.
+- Windows High Contrast: ScriptHub switches to the system's contrast colors.
+- Launchers: `$HubVer = 'main'` follows the latest code on the main branch, for testing without a release.
+  The launcher template now defaults to `''` (newest release) instead of a pinned tag.
+- `docs/testing.md`: the manual test pass for real machines and the OOBE VM.
 
 ### Changed
 
+- The tree skips every dot-named file and folder (`.vscode`, `.github`, ...), not just `.git*`. A downloaded
+  repo doesn't keep the Windows Hidden attribute, so these used to show up.
+- CI uses `actions/upload-artifact@v7` (Node 24).
 - Code cleanup with no change in behavior: duplicate helpers merged (file sizes, version labels, project links),
   unused theme brushes and UI lookups removed, comments trimmed.
 
