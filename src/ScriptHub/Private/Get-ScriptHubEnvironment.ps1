@@ -128,13 +128,48 @@ function Get-ScriptHubPwshLabel {
     return 'PowerShell 7'
 }
 
+function Read-ScriptHubBuildInfo {
+    # What this copy of ScriptHub is. build.txt holds two git placeholders that GitHub fills in when it builds a
+    # download zip: the commit, and the refs pointing at it ("HEAD -> main, tag: v26.12.26.3"). Kind is:
+    #   Release  a release download (refs include the tag for this version)
+    #   Branch   a branch download, e.g. launcher $HubVer = 'main': newer than the version in ScriptHub.psd1
+    #   Source   a git checkout or a copy without build.txt (placeholders not filled in)
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory = $true)][string]$Path, [version]$Version = '0.0.0')
+
+    $info = [pscustomobject]@{ Kind = 'Source'; Commit = ''; Branch = '' }
+    $lines = @()
+    try { if ([System.IO.File]::Exists($Path)) { $lines = @([System.IO.File]::ReadAllLines($Path)) } } catch { Write-Verbose "Could not read ${Path}: $($_.Exception.Message)" }
+    if ($lines.Count -lt 1 -or $lines[0].Trim() -notmatch '^[0-9a-f]{40}([0-9a-f]{24})?$') { return $info }
+    $info.Commit = $lines[0].Trim().Substring(0, 7)
+    $refs = @()
+    if ($lines.Count -gt 1) { $refs = @($lines[1].Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    if ($refs -contains ('tag: v' + $Version)) { $info.Kind = 'Release'; return $info }
+    $info.Kind = 'Branch'
+    foreach ($ref in $refs) {
+        if ($ref -match '^HEAD -> (.+)$') { $info.Branch = $Matches[1]; break }
+        if (-not $info.Branch -and $ref -notmatch '^(tag: |HEAD$)') { $info.Branch = $ref -replace '^origin/', '' }
+    }
+    if (-not $info.Branch) { $info.Branch = 'branch' }
+    return $info
+}
+
 function Get-ScriptHubVersionLabel {
     # 'ScriptHub 26.12.26.3 (Alpha)' for the status bar; -Short gives '26.12.26.3 Alpha' for the toolbar.
+    # A branch download (launcher $HubVer = 'main') says so: 'main cff254a', 'ScriptHub main cff254a (after 26.12.26.3 Alpha)'.
     [CmdletBinding()]
     [OutputType([string])]
-    param([switch]$Short)
+    param([switch]$Short, [switch]$Release)   # -Release: the release this copy is based on, '26.12.26.3 Alpha'
 
     $version = $(if ($script:ModuleVersion -eq [version]'0.0.0') { 'dev' } else { [string]$script:ModuleVersion })
+    if ($Release) { return ('{0} {1}' -f $version, $(if ($version -eq 'dev' -or $script:ModuleMaturity -eq 'Stable') { '' } else { $script:ModuleMaturity })).Trim() }
+    $build = $script:ModuleBuild
+    if ($build -and $build.Kind -eq 'Branch') {
+        $branchText = '{0} {1}' -f $build.Branch, $build.Commit
+        if ($Short) { return $branchText }
+        return ('ScriptHub {0} (after {1})' -f $branchText, (Get-ScriptHubVersionLabel -Release))
+    }
     $maturity = $(if ($version -eq 'dev' -or $script:ModuleMaturity -eq 'Stable') { '' } else { $script:ModuleMaturity })
     if ($Short) { return ('{0} {1}' -f $version, $maturity).Trim() }
     if ($maturity) { return ('ScriptHub {0} ({1})' -f $version, $maturity) }

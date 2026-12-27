@@ -319,4 +319,40 @@ Describe 'About' {
         $text | Should -Match 'PowerShell: PowerShell 7\.6\.1\r?\n'
         $text | Should -Match 'Source: GitHub: Contoso/IT-Scripts'
     }
+
+    It 'tells a release download, a branch download and a git checkout apart (build.txt)' {
+        $sha = 'cff254a' + ('0' * 57)
+        $cases = @(
+            @{ Text = "$sha`r`nHEAD -> main, tag: v26.12.26.3`r`n"; Kind = 'Release'; Branch = '' }
+            @{ Text = "$sha`nHEAD -> main`n"; Kind = 'Branch'; Branch = 'main' }
+            @{ Text = "$($sha.Substring(0, 40))`norigin/feature/x, tag: v26.12.20.1`n"; Kind = 'Branch'; Branch = 'feature/x' }
+            @{ Text = "$sha`n`n"; Kind = 'Branch'; Branch = 'branch' }
+            @{ Text = "`$Format:%H`$`n`$Format:%D`$`n"; Kind = 'Source'; Branch = '' }
+        )
+        foreach ($case in $cases) {
+            $path = Join-Path $TestDrive 'build.txt'
+            [System.IO.File]::WriteAllText($path, $case.Text)
+            $info = InModuleScope ScriptHub -Parameters @{ P = $path } { param($P) Read-ScriptHubBuildInfo -Path $P -Version '26.12.26.3' }
+            $info.Kind | Should -Be $case.Kind
+            $info.Branch | Should -Be $case.Branch
+            if ($case.Kind -ne 'Source') { $info.Commit | Should -Be 'cff254a' }
+        }
+        (InModuleScope ScriptHub { Read-ScriptHubBuildInfo -Path (Join-Path $TestDrive 'missing.txt') }).Kind | Should -Be 'Source'
+    }
+
+    It 'labels a branch download as such, not as the last release' {
+        $labels = InModuleScope ScriptHub {
+            $saved = $script:ModuleBuild
+            try {
+                $script:ModuleBuild = [pscustomobject]@{ Kind = 'Branch'; Commit = 'cff254a'; Branch = 'main' }
+                $info = Get-ScriptHubAboutInfo -Environment ([pscustomobject]@{ PSEdition = 'Core'; PSVersion = [version]'7.6.1'; PwshVersion = [version]'7.6.1' })
+                [pscustomobject]@{ Short = (Get-ScriptHubVersionLabel -Short); Long = (Get-ScriptHubVersionLabel); About = $info.VersionText; Link = $info.ReleaseUri }
+            }
+            finally { $script:ModuleBuild = $saved }
+        }
+        $labels.Short | Should -Be 'main cff254a'
+        $labels.Long | Should -Match '^ScriptHub main cff254a \(after \d'
+        $labels.About | Should -Match '^Latest code from main, commit cff254a \(not a release'
+        $labels.Link | Should -Be 'https://github.com/1eyeITguy/ScriptHub/commits/main'
+    }
 }

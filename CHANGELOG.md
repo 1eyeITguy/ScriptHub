@@ -22,6 +22,8 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 - Launchers: `$HubVer = 'main'` follows the latest code on the main branch, for testing without a release.
   The launcher template now defaults to `''` (newest release) instead of a pinned tag.
 - `docs/testing.md`: the manual test pass for real machines and the OOBE VM.
+- A copy downloaded from a branch (launcher `$HubVer = 'main'`) says so: `main cff254a` in the toolbar, `ScriptHub main cff254a
+  (after 26.12.26.3 Alpha)` in the status bar, and in About, instead of showing the last release number.
 
 ### Changed
 

@@ -8,3 +8,6 @@
 
 *.ico binary
 *.png binary
+
+# GitHub fills in the commit and branch when it builds a download zip (see Read-ScriptHubBuildInfo).
+src/ScriptHub/build.txt export-subst

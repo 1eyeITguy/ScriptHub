@@ -105,7 +105,9 @@
     $module = Join-Path $moduleHome 'ScriptHub.psd1'
     if ($manifest -and -not $saved) { $module = $manifest.FullName }   # downloaded, but the saved copy could not be replaced
     $loaded = Import-Module $module -Force -PassThru | Select-Object -First 1
-    Write-Step ('ScriptHub {0} loaded' -f $loaded.Version)
+    $label = [string]$loaded.Version
+    try { $label = & $loaded { Get-ScriptHubVersionLabel -Short } } catch { Write-Verbose 'Older ScriptHub: version number only.' }   # 'main cff254a' for $HubVer = 'main'
+    Write-Step ('ScriptHub {0} loaded' -f $label)
     Write-Busy 'Opening the ScriptHub window (close it to return here)'
 
     $arguments = @{ Owner = $Owner; Repo = $Repo }

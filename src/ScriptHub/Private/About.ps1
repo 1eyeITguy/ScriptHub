@@ -14,6 +14,12 @@ function Get-ScriptHubAboutInfo {
         if ($script:ModuleMaturity -ne 'Stable') { $versionText += ' ({0})' -f $script:ModuleMaturity }
         $releaseUri = '{0}/releases/tag/v{1}' -f $projectUri, $script:ModuleVersion
     }
+    $build = $script:ModuleBuild
+    if ($build -and $build.Kind -eq 'Branch') {
+        # Not a release: the latest code from a branch. Link to the commit, not to an older release.
+        $versionText = 'Latest code from {0}, commit {1} (not a release; newer than {2})' -f $build.Branch, $build.Commit, (Get-ScriptHubVersionLabel -Release)
+        $releaseUri = '{0}/commits/{1}' -f $projectUri, $build.Branch
+    }
 
     if ($null -eq $Environment) { $Environment = Get-ScriptHubEnvironment }
     $psText = $(if ($Environment.PSEdition -eq 'Core') { 'PowerShell {0}' } else { 'Windows PowerShell {0}' }) -f $Environment.PSVersion
@@ -73,7 +79,9 @@ function Show-ScriptHubAbout {
     $grid = $dialog.FindName('GridAboutInfo')
     Add-ScriptHubInfoRow -Grid $grid -Label 'Author' -Value $info.Author
     Add-ScriptHubInfoRow -Grid $grid -Label 'Project' -Value ($info.ProjectUri -replace '^https://', '') -Url $info.ProjectUri
-    Add-ScriptHubInfoRow -Grid $grid -Label 'Release notes' -Value $(if ($info.Version -eq 'dev') { 'All releases' } else { 'What''s new in ' + $info.Version }) -Url $info.ReleaseUri
+    $releaseText = $(if ($info.Version -eq 'dev') { 'All releases' } else { 'What''s new in ' + $info.Version })
+    if ($script:ModuleBuild -and $script:ModuleBuild.Kind -eq 'Branch') { $releaseText = 'Latest changes on ' + $script:ModuleBuild.Branch }
+    Add-ScriptHubInfoRow -Grid $grid -Label 'Release notes' -Value $releaseText -Url $info.ReleaseUri
     Add-ScriptHubInfoRow -Grid $grid -Label 'Issues' -Value 'Report a bug or ask for a feature' -Url $info.IssuesUri
     Add-ScriptHubInfoRow -Grid $grid -Label 'License' -Value 'MIT' -Url $info.LicenseUri
     Add-ScriptHubInfoRow -Grid $grid -Label 'Running in' -Value $info.PowerShell

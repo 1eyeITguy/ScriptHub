@@ -41,4 +41,7 @@ foreach ($folder in @('Private', 'Public')) {
 }
 Remove-Variable -Name folder, file -ErrorAction SilentlyContinue
 
+# Release download, branch download (launcher $HubVer = 'main') or git checkout: see build.txt.
+$script:ModuleBuild = Read-ScriptHubBuildInfo -Path (Join-Path $PSScriptRoot 'build.txt') -Version $script:ModuleVersion
+
 Export-ModuleMember -Function 'Start-ScriptHub', 'Clear-ScriptHubCache', 'Update-ScriptHubHashes'
