@@ -35,6 +35,11 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 - Code cleanup with no change in behavior: duplicate helpers merged (file sizes, version labels, project links),
   unused theme brushes and UI lookups removed, comments trimmed.
 
+### Fixed
+
+- Running an unedited script opened a window that did nothing: an empty copy ran instead of the script. Only on
+  the main branch since Edit / Revert was added, never in a release.
+
 ## [26.12.26.3] - 2026-12-26
 
 ### Added

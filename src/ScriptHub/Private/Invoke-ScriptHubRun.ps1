@@ -328,7 +328,8 @@ function Build-ScriptHubRunPlan {
         [Parameter(Mandatory = $true)][pscustomobject]$Environment,
         [string]$RunRoot,
         [bool]$NoExit = $true,
-        [AllowNull()][string]$ScriptText
+        # $null = not edited. Untyped on purpose: [string] would turn $null into '' and run an empty copy.
+        [AllowNull()]$ScriptText
     )
 
     $shellPath = Get-ScriptHubShellPath -Shell $Shell -Environment $Environment
@@ -341,9 +342,9 @@ function Build-ScriptHubRunPlan {
 
     $utf8Bom = New-Object System.Text.UTF8Encoding -ArgumentList $true
     $runPath = $ScriptPath
-    if ($PSBoundParameters.ContainsKey('ScriptText') -and $null -ne $ScriptText) {
+    if ($null -ne $ScriptText) {
         $runPath = Join-Path -Path $runDirectory -ChildPath ([System.IO.Path]::GetFileName($ScriptPath))
-        [System.IO.File]::WriteAllText($runPath, $ScriptText, $utf8Bom)
+        [System.IO.File]::WriteAllText($runPath, [string]$ScriptText, $utf8Bom)
     }
 
     $values = @{}

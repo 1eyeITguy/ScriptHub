@@ -438,6 +438,16 @@ Describe 'Build-ScriptHubRunPlan' {
         (Get-Plan).ScriptPath | Should -Be $script:Target
     }
 
+    It 'runs the file itself when -ScriptText is $null (what the Run button passes for an unedited script)' {
+        $plan = InModuleScope ScriptHub -Parameters @{ Target = $script:Target; Root = $script:RunRoot; Environment = (New-FakeEnvironment) } {
+            param($Target, $Root, $Environment)
+            Build-ScriptHubRunPlan -ScriptPath $Target -RelativePath 'target.ps1' -RepoRoot (Split-Path $Target) -Shell 'pwsh' -Elevate $false `
+                -Environment $Environment -RunRoot $Root -ScriptText $null
+        }
+        $plan.ScriptPath | Should -Be $script:Target
+        Join-Path $plan.RunDirectory 'target.ps1' | Should -Not -Exist
+    }
+
     It 'cleans up old run folders only (GUID names, older than a day)' {
         $old = Join-Path $script:RunRoot ([guid]::NewGuid().ToString())
         $keep = Join-Path $script:RunRoot 'not-a-guid'
