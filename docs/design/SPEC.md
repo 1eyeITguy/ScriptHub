@@ -366,6 +366,7 @@ Every phase ends with: it launches against `-LocalPath` (or GitHub once phase 4 
 5. **Polish** (Beta): tree search + Find in file, Favorites/Recent, edit/revert, light theme + toggle, settings persistence, DWM dark title bar, keyboard shortcuts, VS Code/GitHub links.
 6. **Hardening** (Beta): full manual test pass on Win10, Win11, PowerShell 5.1 and 7, and an OOBE VM (Shift+F10 console, no network then Wi-Fi, Restricted policy, SYSTEM and defaultuser0); fix issues; docs complete; try the launcher template against a second, unrelated scripts repo.
 7. **Stable**: add `publish.yml`, publish to PSGallery, announce.
+8. **Update from the window** (after 1.0.0, planned for 1.1.0): an Update button for Gallery installs, then cleanup of older versions. Design in 16.7.
 
 ## 15. Open questions to settle early
 
@@ -426,6 +427,15 @@ If the script has a top-level `param()` block, show a compact form above the Run
 
 ### 16.6 Headless mode
 - `Start-ScriptHub -LocalPath <dir> -Headless [-PassThru]` loads the module logic without WPF: builds the tree, parses scripts (tokens, metadata, param blocks), verifies hashes, and returns an object (file count, folder count, parse errors, badge summary, integrity results). Exit code/`$?` reflects errors. Used by CI and by Claude Code to verify changes without a display. Core logic (Private functions) must not reference WPF types so it can be unit-tested.
+
+### 16.7 Update from the window (phase 8, not in the first stable release)
+Extends 16.5, which until then only informs. Nothing is installed or removed without a click.
+- **Offer**: an Update button on the existing banner, next to Release notes and Skip this version. No prompt at startup. Gallery installs only: launchers with a blank `$HubVer` already get the newest release, and a pinned one is a deliberate choice.
+- **Check the Gallery, not only GitHub**: a GitHub Release exists before `publish.yml` is approved, so show the button only once the Gallery has that version. The rules of 16.5 stay: once per 24 h, in the background, silent on failure, pre-releases only for pre-release users, off with `-NoUpdateCheck`.
+- **Install**: after a confirmation showing both versions, install the exact version from PSGallery, side by side, in a separate process. Use the tool that is available (PSResourceGet, else PowerShellGet) and the same scope as the current copy. No elevation: for an AllUsers install, show the command to run as admin. Don't change the user's repository trust or execution policy. On failure, keep the current version and show the error with the command to copy.
+- **Restart**: the open window keeps running the old version. Offer "Restart ScriptHub" with the same arguments; ask first when there are unsaved edits.
+- **Remove older versions**: only after the new version has started successfully, so a bad release can be rolled back. Then ask once: "Remove ScriptHub 1.0.0?" with a "Don't ask, always remove" option (off by default). Remove only ScriptHub, only versions older than the running one, only from the same modules folder, and only copies installed from the Gallery (never a git checkout). Skip a version another process is using, and retry at the next start. PowerShell 7 and 5.1 have separate per-user module folders: handle the current one only.
+- **Tests**: a local folder repository, as in `build/Publish-ScriptHub.ps1`; both shells; both scopes; offline; a file in use; a modules folder in OneDrive.
 
 ## 17. Versioning, releases, and documentation
 
