@@ -381,6 +381,23 @@ function Build-ScriptHubRunPlan {
     }
 }
 
+# Process id -> process name of every window started by Run (see Test-ScriptHubRunActive).
+$script:RunProcesses = @{}
+
+function Test-ScriptHubRunActive {
+    # True while a PowerShell window started by Run is still open. The name is compared too: Windows reuses ids.
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    foreach ($id in @($script:RunProcesses.Keys)) {
+        $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+        if ($process -and $process.ProcessName -eq $script:RunProcesses[$id]) { return $true }
+        $script:RunProcesses.Remove($id)
+    }
+    return $false
+}
+
 function Invoke-ScriptHubRun {
     # Starts the plan in a new, visible console window. A cancelled UAC prompt is a normal outcome, not an error.
     [CmdletBinding()]
@@ -397,7 +414,11 @@ function Invoke-ScriptHubRun {
     try {
         $process = [System.Diagnostics.Process]::Start($startInfo)
         $processId = $null
-        if ($process) { $processId = $process.Id; $process.Dispose() }
+        if ($process) {
+            $processId = $process.Id
+            $process.Dispose()
+            $script:RunProcesses[$processId] = [System.IO.Path]::GetFileNameWithoutExtension($Plan.ShellPath)
+        }
         return [pscustomobject]@{ Started = $true; Cancelled = $false; Error = ''; ProcessId = $processId }
     }
     catch {

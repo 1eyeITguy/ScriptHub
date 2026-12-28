@@ -284,6 +284,42 @@ Describe 'Download, cache and offline fallback' {
         finally { Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue }
     }
 
+    Context '-ClearCacheOnExit' {
+        BeforeEach {
+            $env:SCRIPTHUB_SETTINGS_DIR = Join-Path $TestDrive ('data-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+            $script:RepoCache = InModuleScope ScriptHub { Get-ScriptHubRepoCacheDirectory -Owner 'contoso' -Repo 'it-scripts' }
+            $script:OtherCache = InModuleScope ScriptHub { Get-ScriptHubRepoCacheDirectory -Owner 'contoso' -Repo 'other' }
+            Write-TestFile -Path (Join-Path $script:RepoCache 'main-aaaaaa\files\x.ps1') -Text '1'
+            Write-TestFile -Path (Join-Path $script:OtherCache 'main-aaaaaa\files\x.ps1') -Text '1'
+            InModuleScope ScriptHub { $script:RunProcesses.Clear() }
+            Mock -ModuleName ScriptHub Invoke-ScriptHubSourceLoad { return $null }   # closed while loading
+        }
+        AfterEach {
+            InModuleScope ScriptHub { $script:RunProcesses.Clear() }
+            Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue
+        }
+
+        It 'Start-ScriptHub clears only this repo, and only with the switch' {
+            if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { Set-ItResult -Skipped -Because 'mocks do not reach the STA runspace'; return }
+            Start-ScriptHub -Owner 'contoso' -Repo 'it-scripts'
+            Test-Path -LiteralPath $script:RepoCache | Should -BeTrue
+            Start-ScriptHub -Owner 'contoso' -Repo 'it-scripts/scripts' -ClearCacheOnExit
+            Test-Path -LiteralPath $script:RepoCache | Should -BeFalse
+            Test-Path -LiteralPath $script:OtherCache | Should -BeTrue
+        }
+
+        It 'keeps the copy and warns while a script window is open, and ignores closed ones' {
+            InModuleScope ScriptHub { $script:RunProcesses[$PID] = (Get-Process -Id $PID).ProcessName }
+            $warnings = @(InModuleScope ScriptHub { Clear-ScriptHubCacheOnExit -Owner 'contoso' -Repo 'it-scripts' } 3>&1)
+            [string]$warnings[0] | Should -Match 'still open'
+            Test-Path -LiteralPath $script:RepoCache | Should -BeTrue
+
+            InModuleScope ScriptHub { $script:RunProcesses[$PID] = 'reused-id' }
+            InModuleScope ScriptHub { Clear-ScriptHubCacheOnExit -Owner 'contoso' -Repo 'it-scripts' }
+            Test-Path -LiteralPath $script:RepoCache | Should -BeFalse
+        }
+    }
+
     It '"Clear downloaded copies" keeps the copy on screen and removes the rest' {
         $cache = Join-Path $TestDrive ('cache-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
         $current = Join-Path $cache 'contoso-a-111111\main-aaaaaa\a-main'

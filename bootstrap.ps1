@@ -19,6 +19,7 @@ param(
     [ValidateSet('Dark', 'Light', 'System')][string]$Theme,
     [string[]]$Include,
     [switch]$NoUpdateCheck,
+    [Parameter(ParameterSetName = 'GitHub')][switch]$ClearCacheOnExit,
 
     # ScriptHub release tag (e.g. v26.12.26.3), or main for the latest code. Default: the newest release, or the
     # main branch if there is none.

@@ -1,6 +1,6 @@
 # ScriptHub launcher template - launcher version 26.12.26.3
 #
-# Copy this file into your own repo, fill in the four values below, and point a short URL at the raw file:
+# Copy this file into your own repo, fill in the values below, and point a short URL at the raw file:
 #     iex (irm https://scripts.example.com)
 # See docs/launchers.md. Keep this file pure ASCII with no BOM: it runs on Windows PowerShell 5.1 and
 # PowerShell 7, including in Windows OOBE (Shift+F10). Nothing is installed; ScriptHub does not need admin
@@ -13,6 +13,7 @@
     $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
     $HubVer = ''                    # ScriptHub release tag to pin (e.g. 'v26.12.26.3'), '' = newest release, 'main' = latest code
     $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
+    $ClearCacheOnExit = $false      # $true = remove the downloaded scripts when ScriptHub closes (no offline use of the repo)
 
     $HubRepo = '1eyeITguy/ScriptHub'
 
@@ -113,6 +114,10 @@
     $arguments = @{ Owner = $Owner; Repo = $Repo }
     if ($Path) { $arguments['Path'] = $Path }
     if ($Ref) { $arguments['Ref'] = $Ref }
+    if ($ClearCacheOnExit) {
+        if ((Get-Command Start-ScriptHub).Parameters.ContainsKey('ClearCacheOnExit')) { $arguments['ClearCacheOnExit'] = $true }
+        else { Write-Problem 'This ScriptHub version cannot clear the downloaded scripts on exit.' }
+    }
     try { Start-ScriptHub @arguments }
     finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
 }

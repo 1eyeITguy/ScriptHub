@@ -470,6 +470,18 @@ function Remove-ScriptHubCachedCopy {
     return $result
 }
 
+function Clear-ScriptHubCacheOnExit {
+    # Start-ScriptHub -ClearCacheOnExit: removes every cached ref of the repo, unless a script may still use it.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$Owner, [Parameter(Mandatory = $true)][string]$Repo)
+
+    if (Test-ScriptHubRunActive) {
+        Write-Warning ('The downloaded copy of {0}/{1} was kept: a script window started from ScriptHub is still open. Close it, then run: Clear-ScriptHubCache' -f $Owner, $Repo)
+        return
+    }
+    Clear-ScriptHubCache -Owner $Owner -Repo $Repo -Confirm:$false
+}
+
 # ---------------------------------------------------------------- orchestration
 
 function Resolve-ScriptHubDefaultBranch {

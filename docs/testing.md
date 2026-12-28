@@ -28,6 +28,8 @@ Run the **Every machine** list on each of:
 - [ ] Theme toggle; close and reopen: theme, window size, last file, Favorites and Recent are kept
 - [ ] ... menu: Clear downloaded copies, then Refresh: the repo downloads again
 - [ ] Disconnect the network and launch again: the cached copy opens with the offline banner
+- [ ] Launcher with `$ClearCacheOnExit = $true`: closing ScriptHub removes the repo from the `cache` folder; with a
+      script window still open it is kept and the console shows a warning
 
 ## OOBE only
 

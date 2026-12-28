@@ -17,6 +17,8 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 - Open in VS Code and Open on GitHub buttons in the viewer header.
 - Toolbar **...** menu: Clear downloaded copies (keeps the one on screen) and Open ScriptHub data folder.
 - `scripthub.json` `folders`: an icon and a description per folder.
+- `Start-ScriptHub -ClearCacheOnExit` (launcher: `$ClearCacheOnExit = $true`): removes the downloaded copies of the
+  repo when the window closes. They are kept, with a warning, while a script window started by Run is still open.
 - Dark title bar in the dark theme, and a ScriptHub window and taskbar icon.
 - Windows High Contrast: ScriptHub switches to the system's contrast colors.
 - Launchers: `$HubVer = 'main'` follows the latest code on the main branch, for testing without a release.

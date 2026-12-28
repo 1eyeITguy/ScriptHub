@@ -21,6 +21,7 @@ $Repo   = 'it-scripts'     # the scripts repo
 $Path   = 'scripts'        # folder to browse ('' = repo root, or what scripthub.json says)
 $HubVer = ''               # ScriptHub release tag to pin, '' = newest release, 'main' = latest code
 $Ref    = ''               # optional: a tag or commit SHA of YOUR repo to pin to
+$ClearCacheOnExit = $false # $true = remove the downloaded scripts when ScriptHub closes
 ```
 
 Rules for the file (the template already follows them):
@@ -74,6 +75,10 @@ iex (irm https://scripts.example.com)
   profile isn't writable). If GitHub can't be reached next time, the launcher uses that copy.
 - ScriptHub itself keeps the last downloaded copy of your scripts repo and opens it, with an "offline" banner,
   when GitHub can't be reached.
+- On shared or client machines, set `$ClearCacheOnExit = $true` to remove the downloaded scripts when ScriptHub
+  closes. The repo then can't be opened offline. The copy is kept, with a warning, while a script window started
+  by Run is still open; the next exit removes it. The ScriptHub module, settings and run log stay, and so do
+  temporary run files in `%TEMP%\ScriptHub` (these can include edited copies and parameter values).
 - In OOBE the machine needs a network connection: join Wi-Fi on the network screen first.
 
 ## Without your own launcher

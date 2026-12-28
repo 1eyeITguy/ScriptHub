@@ -71,6 +71,7 @@ The PowerShell Gallery install comes with the first stable release.
 | `-Theme` | last used, else `Dark` | `Dark`, `Light` or `System` |
 | `-Headless` | off | Build the tree and parse the scripts without a window; returns a summary object |
 | `-PassThru` | off | Return the summary object (also after the window closes) |
+| `-ClearCacheOnExit` | off | Remove the downloaded copies of this repo when the window closes (no offline use). Kept, with a warning, while a script window started by Run is still open |
 | `-NoUpdateCheck` | off | No update notice. Also `$env:SCRIPTHUB_NO_UPDATE_CHECK = 1` |
 
 Headless example (used by CI):
@@ -126,7 +127,8 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless | Format-Li
   contents is enough.
 - **Offline cache.** Each download is kept in `%LOCALAPPDATA%\ScriptHub\cache` (3 refs per repo). When GitHub
   can't be reached, ScriptHub opens the last copy with a banner and a **Retry** button; the run confirmation
-  says it is a cached copy. With no cached copy you get the reason and Retry. `Clear-ScriptHubCache` removes it.
+  says it is a cached copy. With no cached copy you get the reason and Retry. `Clear-ScriptHubCache` removes it,
+  and `-ClearCacheOnExit` removes this repo's copies each time the window closes.
 - `F5` / **Refresh** downloads the repo again.
 
 ### `scripthub.json` (optional, at the repo root)

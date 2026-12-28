@@ -39,6 +39,12 @@ function Start-ScriptHub {
     .PARAMETER NoUpdateCheck
         Disables the update notice. Also set by $env:SCRIPTHUB_NO_UPDATE_CHECK = 1.
 
+    .PARAMETER ClearCacheOnExit
+        Removes the downloaded copies of this repo when the window closes, so its scripts don't stay on the
+        machine. The repo can't be opened offline afterwards. If a PowerShell window started by Run is still
+        open, the copies are kept (with a warning) because the script may need them; the next exit with this
+        switch removes them. Other repos, settings and the run log are kept. No effect with -Headless.
+
     .PARAMETER Headless
         Builds the tree and parses the files without opening a window, and returns a summary object.
 
@@ -55,6 +61,11 @@ function Start-ScriptHub {
         Start-ScriptHub -Owner contoso -Repo it-scripts/cloudscripts
 
         Same as -Repo it-scripts -Path cloudscripts.
+
+    .EXAMPLE
+        Start-ScriptHub -Owner contoso -Repo it-scripts -ClearCacheOnExit
+
+        Removes the downloaded copy of the repo when the window closes.
 
     .EXAMPLE
         Start-ScriptHub -LocalPath C:\MyScripts
@@ -96,6 +107,9 @@ function Start-ScriptHub {
         [string[]]$Include,
 
         [switch]$NoUpdateCheck,
+
+        [Parameter(ParameterSetName = 'GitHub')]
+        [switch]$ClearCacheOnExit,
 
         [switch]$Headless,
 
@@ -192,6 +206,7 @@ function Start-ScriptHub {
             if ($sourceArguments.ContainsKey('LocalPath')) { $forward['LocalPath'] = $sourceArguments['LocalPath'] }
             $null = $ps.AddStatement().AddCommand('Start-ScriptHub').AddParameters($forward)
             $output = $ps.Invoke()
+            foreach ($record in $ps.Streams.Warning) { Write-Warning $record.Message }
             foreach ($record in $ps.Streams.Error) { Write-Error -ErrorRecord $record }
             return $output
         }
@@ -201,37 +216,42 @@ function Start-ScriptHub {
         }
     }
 
-    $settings = Read-ScriptHubSetting
-    if ($PSBoundParameters.ContainsKey('Theme')) { $settings.Theme = $Theme }
-
-    $themeName = Resolve-ScriptHubTheme -Theme ([string]$settings.Theme)
-    $source = $null
     try {
-        if ($PSCmdlet.ParameterSetName -eq 'GitHub') {
-            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
-            # Failures are shown in the loading window with Retry; $null means the user cancelled or closed it.
-            $source = Invoke-ScriptHubSourceLoad -SourceArguments $sourceArguments -Theme $themeName -AllowRetry
-            if ($null -eq $source) {
-                Write-Verbose 'ScriptHub was closed before the scripts were downloaded.'
-                return
+        $settings = Read-ScriptHubSetting
+        if ($PSBoundParameters.ContainsKey('Theme')) { $settings.Theme = $Theme }
+
+        $themeName = Resolve-ScriptHubTheme -Theme ([string]$settings.Theme)
+        $source = $null
+        try {
+            if ($PSCmdlet.ParameterSetName -eq 'GitHub') {
+                Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+                # Failures are shown in the loading window with Retry; $null means the user cancelled or closed it.
+                $source = Invoke-ScriptHubSourceLoad -SourceArguments $sourceArguments -Theme $themeName -AllowRetry
+                if ($null -eq $source) {
+                    Write-Verbose 'ScriptHub was closed before the scripts were downloaded.'
+                    return
+                }
+            }
+            else {
+                $source = Get-ScriptHubSource @sourceArguments
             }
         }
-        else {
-            $source = Get-ScriptHubSource @sourceArguments
+        catch {
+            $record = ConvertTo-ScriptHubSourceErrorRecord -Exception $_.Exception -Target ($Owner + $LocalPath)
+            Add-Type -AssemblyName PresentationFramework
+            $null = [System.Windows.MessageBox]::Show($record.Exception.Message, 'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+            $PSCmdlet.ThrowTerminatingError($record)
+        }
+
+        $tree = Get-ScriptTree -Root $source.Root -Include $source.Include -Exclude $source.Exclude
+        Show-ScriptHubWindow -Source $source -Tree $tree -Settings $settings -SourceArguments $sourceArguments -NoUpdateCheck:$NoUpdateCheck
+        Save-ScriptHubSetting -Settings $settings
+
+        if ($PassThru) {
+            return (Get-ScriptHubSummary -Tree $tree)
         }
     }
-    catch {
-        $record = ConvertTo-ScriptHubSourceErrorRecord -Exception $_.Exception -Target ($Owner + $LocalPath)
-        Add-Type -AssemblyName PresentationFramework
-        $null = [System.Windows.MessageBox]::Show($record.Exception.Message, 'ScriptHub', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
-        $PSCmdlet.ThrowTerminatingError($record)
-    }
-
-    $tree = Get-ScriptTree -Root $source.Root -Include $source.Include -Exclude $source.Exclude
-    Show-ScriptHubWindow -Source $source -Tree $tree -Settings $settings -SourceArguments $sourceArguments -NoUpdateCheck:$NoUpdateCheck
-    Save-ScriptHubSetting -Settings $settings
-
-    if ($PassThru) {
-        return (Get-ScriptHubSummary -Tree $tree)
+    finally {
+        if ($ClearCacheOnExit -and $PSCmdlet.ParameterSetName -eq 'GitHub') { Clear-ScriptHubCacheOnExit -Owner $Owner -Repo $Repo }
     }
 }
