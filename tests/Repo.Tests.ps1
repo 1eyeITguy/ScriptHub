@@ -66,9 +66,16 @@ Describe 'New-ScriptHubVersion.ps1' {
         foreach ($folder in 'build', 'src\ScriptHub') { $null = New-Item -ItemType Directory -Path (Join-Path $work $folder) }
         Copy-Item -LiteralPath (Join-Path $repoRoot 'build\New-ScriptHubVersion.ps1') -Destination (Join-Path $work 'build')
         Copy-Item -LiteralPath (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psd1'), (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psm1') -Destination (Join-Path $work 'src\ScriptHub')
-        Copy-Item -LiteralPath (Join-Path $repoRoot 'CHANGELOG.md') -Destination $work
+        # A fixed changelog, not the real one: these tests must also pass on the release commit and after it.
+        $url = 'https://github.com/1eyeITguy/ScriptHub'
+        $lines = '# Changelog', '', '## [Unreleased]', '', '- New.', '', '## [26.12.26.3] - 2026-12-26', '', '- Old.', '',
+            "[Unreleased]: $url/compare/v26.12.26.3...HEAD", "[26.12.26.3]: $url/releases/tag/v26.12.26.3", ''
+        [System.IO.File]::WriteAllText((Join-Path $work 'CHANGELOG.md'), ($lines -join "`n"))
         $script = Join-Path $work 'build\New-ScriptHubVersion.ps1'
         $psd1 = Join-Path $work 'src\ScriptHub\ScriptHub.psd1'
+        # The real manifest loses the Alpha tag with the first beta; put it back so its removal is still tested.
+        $text = [System.IO.File]::ReadAllText($psd1) -replace "@\('Alpha', ", '@(' -replace '(Tags\s*=\s*@\()', "`$1'Alpha', "
+        [System.IO.File]::WriteAllText($psd1, $text)
     }
 
     It 'sets a beta, then the next beta, then the stable release' {
