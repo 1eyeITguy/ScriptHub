@@ -18,7 +18,7 @@ because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
 ## Requirements
 
-- Windows 10 or 11
+- Windows 10 or 11. It has also worked in WinPE with Windows PowerShell 5.1, but WinPE isn't officially supported
 - PowerShell 7 (recommended) or Windows PowerShell 5.1
 - No admin rights needed to open the window
 

@@ -10,7 +10,7 @@ Must work as a one-liner: `iex (irm scripts.learningittogether.com)`. Any organi
 
 ## 2. Non-goals
 
-- WinPE support (no WebView2/.NET assumptions needed, but not tested there).
+- Official WinPE support (it worked in one manual test with Windows PowerShell 5.1 on 2026-12-28; WinPE images differ in the components they include).
 - Full code editor (no IntelliSense, no save-back to GitHub).
 - Cross-platform (WPF = Windows only).
 - External runtime dependencies (no AvalonEdit, no WebView2, no NuGet). Zero DLLs downloaded.
@@ -22,7 +22,7 @@ Must work as a one-liner: `iex (irm scripts.learningittogether.com)`. Any organi
 | Windows 10/11 desktop, PowerShell 7.x | Full support, recommended |
 | Windows 10/11 desktop, Windows PowerShell 5.1 | **Full support, same features, no degraded mode.** All ScriptHub code (launcher, module, UI) must run on 5.1 |
 | OOBE (`defaultuser0`, or SYSTEM from a Shift+F10 console) | **Full support on Windows PowerShell 5.1** (the only PowerShell there): no `pwsh`, default execution policy Restricted, maybe no internet until Wi-Fi is set up, no PSGallery/NuGet provider |
-| WinPE | Out of scope |
+| WinPE | Works in one manual test (5.1), not officially supported |
 
 Requirements:
 - WPF needs an STA thread. `pwsh` 7 and `powershell.exe` consoles are STA by default. If `[Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'`, relaunch self with `-STA`.

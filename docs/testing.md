@@ -8,27 +8,27 @@ with `$HubVer = 'main'`.
 
 Run the **Every machine** list on each of:
 
-- [ ] Windows 11, PowerShell 7
-- [ ] Windows 11, Windows PowerShell 5.1
-- [ ] Windows 10, Windows PowerShell 5.1
-- [ ] OOBE VM: at the region screen press Shift+F10, type `powershell`. Default Restricted policy, no `pwsh`
+- [x] Windows 11, PowerShell 7
+- [x] Windows 11, Windows PowerShell 5.1
+- [x] Windows 10, Windows PowerShell 5.1
+- [x] OOBE VM: at the region screen press Shift+F10, type `powershell`. Default Restricted policy, no `pwsh`
 
 ## Every machine
 
-- [ ] `iex (irm <your launcher URL>)` opens the window within about 10 s; the console shows the check-mark steps
-- [ ] Tree: expand and collapse with the keyboard; select scripts, Markdown, JSON, a large file and a binary file
-- [ ] Search names (`Ctrl+Shift+F`), then search inside files; open a result: Find is filled in
-- [ ] Find in file (`Ctrl+F`): `F3` / `Shift+F3`, match case, whole word, regex; `Esc` closes
-- [ ] Run a script with parameters (text with quotes, spaces and `$`, a switch, a dropdown): values arrive intact
-- [ ] Cancel the UAC prompt: the window shows "Run cancelled" and keeps working
-- [ ] Edit (`Ctrl+E`): change a value, Run: the edited copy runs and the confirmation says "Edited: Yes"
-- [ ] With edits, select another file: you are asked first; No keeps the edits
-- [ ] Revert restores the original; Copy copies the original again
-- [ ] Open in VS Code (if installed) and Open on GitHub
-- [ ] Theme toggle; close and reopen: theme, window size, last file, Favorites and Recent are kept
-- [ ] ... menu: Clear downloaded copies, then Refresh: the repo downloads again
-- [ ] Disconnect the network and launch again: the cached copy opens with the offline banner
-- [ ] Launcher with `$ClearCacheOnExit = $true`: closing ScriptHub removes the repo from the `cache` folder; with a
+- [x] `iex (irm <your launcher URL>)` opens the window within about 10 s; the console shows the check-mark steps
+- [x] Tree: expand and collapse with the keyboard; select scripts, Markdown, JSON, a large file and a binary file
+- [x] Search names (`Ctrl+Shift+F`), then search inside files; open a result: Find is filled in
+- [x] Find in file (`Ctrl+F`): `F3` / `Shift+F3`, match case, whole word, regex; `Esc` closes
+- [x] Run a script with parameters (text with quotes, spaces and `$`, a switch, a dropdown): values arrive intact
+- [x] Cancel the UAC prompt: the window shows "Run cancelled" and keeps working
+- [x] Edit (`Ctrl+E`): change a value, Run: the edited copy runs and the confirmation says "Edited: Yes"
+- [x] With edits, select another file: you are asked first; No keeps the edits
+- [x] Revert restores the original; Copy copies the original again
+- [x] Open in VS Code (if installed) and Open on GitHub
+- [x] Theme toggle; close and reopen: theme, window size, last file, Favorites and Recent are kept
+- [x] ... menu: Clear downloaded copies, then Refresh: the repo downloads again
+- [x] Disconnect the network and launch again: the cached copy opens with the offline banner
+- [x] Launcher with `$ClearCacheOnExit = $true`: closing ScriptHub removes the repo from the `cache` folder; with a
       script window still open it is kept and the console shows a warning
 
 ## PowerShell Gallery (each Beta and Stable release)
