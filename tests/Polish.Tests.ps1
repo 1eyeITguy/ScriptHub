@@ -303,10 +303,12 @@ Describe 'About' {
         }
         $manifest = Import-PowerShellDataFile -Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\ScriptHub\ScriptHub.psd1')
         $info.Author | Should -Be 'Matthew Miles'
-        $info.Version | Should -Be $manifest.ModuleVersion
-        $info.VersionText | Should -BeLike ('Version {0}*' -f $manifest.ModuleVersion)
+        $version = [string]$manifest.ModuleVersion
+        if ($manifest.PrivateData.PSData['Prerelease']) { $version += '-' + $manifest.PrivateData.PSData['Prerelease'] }
+        $info.Version | Should -Be $version
+        $info.VersionText | Should -Be ('Version {0}' -f $version)
         $info.ProjectUri | Should -Be 'https://github.com/1eyeITguy/ScriptHub'
-        $info.ReleaseUri | Should -Be ('https://github.com/1eyeITguy/ScriptHub/releases/tag/v{0}' -f $manifest.ModuleVersion)
+        $info.ReleaseUri | Should -Be ('https://github.com/1eyeITguy/ScriptHub/releases/tag/v{0}' -f $version)
         $info.PowerShell | Should -Be 'Windows PowerShell 5.1.26100.1 (PowerShell 7 not installed)'
     }
 
@@ -323,16 +325,16 @@ Describe 'About' {
     It 'tells a release download, a branch download and a git checkout apart (build.txt)' {
         $sha = 'cff254a' + ('0' * 57)
         $cases = @(
-            @{ Text = "$sha`r`nHEAD -> main, tag: v26.12.26.3`r`n"; Kind = 'Release'; Branch = '' }
+            @{ Text = "$sha`r`nHEAD -> main, tag: v1.0.0-beta1`r`n"; Kind = 'Release'; Branch = '' }
             @{ Text = "$sha`nHEAD -> main`n"; Kind = 'Branch'; Branch = 'main' }
-            @{ Text = "$($sha.Substring(0, 40))`norigin/feature/x, tag: v26.12.20.1`n"; Kind = 'Branch'; Branch = 'feature/x' }
+            @{ Text = "$($sha.Substring(0, 40))`norigin/feature/x, tag: v1.0.0`n"; Kind = 'Branch'; Branch = 'feature/x' }
             @{ Text = "$sha`n`n"; Kind = 'Branch'; Branch = 'branch' }
             @{ Text = "`$Format:%H`$`n`$Format:%D`$`n"; Kind = 'Source'; Branch = '' }
         )
         foreach ($case in $cases) {
             $path = Join-Path $TestDrive 'build.txt'
             [System.IO.File]::WriteAllText($path, $case.Text)
-            $info = InModuleScope ScriptHub -Parameters @{ P = $path } { param($P) Read-ScriptHubBuildInfo -Path $P -Version '26.12.26.3' }
+            $info = InModuleScope ScriptHub -Parameters @{ P = $path } { param($P) Read-ScriptHubBuildInfo -Path $P -Version '1.0.0-beta1' }
             $info.Kind | Should -Be $case.Kind
             $info.Branch | Should -Be $case.Branch
             if ($case.Kind -ne 'Source') { $info.Commit | Should -Be 'cff254a' }

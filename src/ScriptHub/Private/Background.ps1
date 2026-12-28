@@ -253,7 +253,7 @@ function Start-ScriptHubUpdateCheck {
     foreach ($key in $ui.Settings.Keys) { $copy[$key] = $ui.Settings[$key] }
     $ui.UpdateJob = Start-ScriptHubBackgroundJob -Command 'Get-ScriptHubUpdateInfo' -Arguments @{
         Settings       = $copy
-        CurrentVersion = $script:ModuleVersion
+        CurrentVersion = $script:ModuleVersionText
         Maturity       = $script:ModuleMaturity
         InstallKind    = (Get-ScriptHubInstallKind)
     }

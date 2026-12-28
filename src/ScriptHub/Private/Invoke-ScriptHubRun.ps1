@@ -299,6 +299,26 @@ function Clear-ScriptHubOldRunFolder {
     }
 }
 
+function Clear-ScriptHubRunFolder {
+    # Removes every run folder (GUID names only) that no process is using.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$RunRoot)
+
+    if (-not [System.IO.Directory]::Exists($RunRoot)) { return }
+    foreach ($directory in [System.IO.Directory]::GetDirectories($RunRoot)) {
+        $guid = [guid]::Empty
+        if (-not [guid]::TryParse([System.IO.Path]::GetFileName($directory), [ref]$guid)) { continue }
+        try {
+            # A run window started by another ScriptHub has this as its current folder, so the move fails and
+            # nothing in it is deleted. (Delete alone would remove the files first.)
+            $target = Join-Path -Path $RunRoot -ChildPath ([guid]::NewGuid().ToString())
+            [System.IO.Directory]::Move($directory, $target)
+            [System.IO.Directory]::Delete($target, $true)
+        }
+        catch { Write-Verbose "Kept run folder ${directory}: $($_.Exception.Message)" }
+    }
+}
+
 function Get-ScriptHubTextHash {
     # SHA256 of an edited copy, as Build-ScriptHubRunPlan -ScriptText writes it (UTF-8 with BOM).
     [CmdletBinding()]

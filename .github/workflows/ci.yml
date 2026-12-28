@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:   # publish.yml runs these jobs first
 
 permissions:
   contents: read

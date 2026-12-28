@@ -5,7 +5,7 @@
 ![PowerShell 5.1 | 7](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-blue)
 
 ScriptHub is a modern WPF script browser for GitHub repos. You browse a repo's scripts folder, read the
-code with VS Code-style highlighting, and run the selected script elevated with one click. Anyone can
+code with VS Code-style highlighting, and run the selected script, elevated when it needs to be. Anyone can
 point it at their own scripts repo.
 
 It runs on **Windows PowerShell 5.1 and PowerShell 7 with the same features**. Supporting 5.1 is required
@@ -30,8 +30,9 @@ Nothing to install. In PowerShell 7 or Windows PowerShell 5.1, with your own `-O
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts
 ```
 
-This downloads the newest ScriptHub [release](https://github.com/1eyeITguy/ScriptHub/releases) to a temporary folder and
-opens your repo. Add `-HubVer main` for the latest code instead.
+This downloads the newest stable ScriptHub [release](https://github.com/1eyeITguy/ScriptHub/releases) (the newest
+pre-release until there is a stable one) to a temporary folder and opens your repo. Add `-HubVer main` for the latest
+code instead.
 
 No scripts repo yet? Try the samples in this one: `-Owner 1eyeITguy -Repo ScriptHub -Path tests/fixtures/sample-scripts`.
 `Tools/Show-Parameters.ps1` is safe to run; the scripts in `Install` really install software.
@@ -56,7 +57,22 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts
 Start-ScriptHub -LocalPath \\fileserver\it\scripts
 ```
 
-The PowerShell Gallery install comes with the first stable release.
+### From the PowerShell Gallery
+
+Available from version 1.0.0-beta1 on (not published yet). In PowerShell 7:
+
+```powershell
+Install-PSResource ScriptHub -Prerelease      # leave out -Prerelease once 1.0.0 is out
+Start-ScriptHub -Owner contoso -Repo it-scripts
+```
+
+In Windows PowerShell 5.1, stable versions install with `Install-Module ScriptHub -Scope CurrentUser`. A pre-release
+needs a newer PowerShellGet first: `Install-Module PowerShellGet -Scope CurrentUser -Force`, open a new window, then
+`Install-Module ScriptHub -Scope CurrentUser -AllowPrerelease`.
+
+**Windows PowerShell 5.1 blocks all modules like this one by default** ("running scripts is disabled on this system").
+Allow them for your account with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or for one session with
+`Set-ExecutionPolicy -Scope Process Bypass`. PowerShell 7 and launchers don't need this.
 
 ## Parameters
 
@@ -71,7 +87,7 @@ The PowerShell Gallery install comes with the first stable release.
 | `-Theme` | last used, else `Dark` | `Dark`, `Light` or `System` |
 | `-Headless` | off | Build the tree and parse the scripts without a window; returns a summary object |
 | `-PassThru` | off | Return the summary object (also after the window closes) |
-| `-ClearCacheOnExit` | off | Remove the downloaded copies of this repo when the window closes (no offline use). Kept, with a warning, while a script window started by Run is still open |
+| `-ClearCacheOnExit` | off | Remove the downloaded copies of this repo and the temporary run files when the window closes (no offline use). Kept, with a warning, while a script window started by Run is still open |
 | `-NoUpdateCheck` | off | No update notice. Also `$env:SCRIPTHUB_NO_UPDATE_CHECK = 1` |
 
 Headless example (used by CI):
@@ -268,7 +284,7 @@ it), so it doesn't mark a script as 5.1-only.
 
 | Problem | What to do |
 |---|---|
-| "Running scripts is disabled on this system" when importing from a clone | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` first. It affects only that session; launchers and the bootstrap do it for you. A policy set by Group Policy can't be overridden this way |
+| "Running scripts is disabled on this system" when importing a clone or a Gallery install | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` first. It affects only that session; launchers and the bootstrap do it for you. A policy set by Group Policy can't be overridden this way |
 | An "offline" banner | GitHub couldn't be reached, so you see the last downloaded copy. Press **Retry** when you are back online |
 | The repo isn't found | Check `-Owner` and `-Repo`. A private repo needs `-Token` or `GITHUB_TOKEN` |
 | "Run cancelled" | The UAC prompt was declined. Press **Run** again, or untick **Run elevated** if the script doesn't need admin |

@@ -19,7 +19,7 @@ root of your scripts repo) and set the values at the top:
 $Owner  = 'contoso'        # owner of the scripts repo
 $Repo   = 'it-scripts'     # the scripts repo
 $Path   = 'scripts'        # folder to browse ('' = repo root, or what scripthub.json says)
-$HubVer = ''               # ScriptHub release tag to pin, '' = newest release, 'main' = latest code
+$HubVer = ''               # ScriptHub release tag to pin, '' = newest stable release, 'main' = latest code
 $Ref    = ''               # optional: a tag or commit SHA of YOUR repo to pin to
 $ClearCacheOnExit = $false # $true = remove the downloaded scripts when ScriptHub closes
 ```
@@ -56,18 +56,18 @@ iex (irm https://scripts.example.com)
 ## 3. Pin versions, roll out updates
 
 - **`$HubVer`** picks the ScriptHub version:
-  - `''` (the template's default): the newest release, pre-releases included while ScriptHub is in Alpha/Beta.
+  - `''` (the template's default): the newest stable release (the newest pre-release until there is a stable one).
     Every new release reaches every machine the next time it starts, untested. It also makes one extra GitHub API
     call per launch (60 per hour per public IP without a token); if that call fails, the copy saved on that
     machine is used.
-  - A release tag such as `'v26.12.26.3'`: everyone gets exactly that version until you change it. To roll out a
+  - A release tag such as `'v1.0.0'`: everyone gets exactly that version until you change it. To roll out a
     new ScriptHub, read its CHANGELOG, try it in a copy, then commit the new value. ScriptHub shows an "update
     available" notice when a newer release exists. Recommended once other people depend on your launcher.
   - `'main'`: the latest code on ScriptHub's main branch, not a release. For testing ScriptHub itself only.
 - **`$Ref`** pins your scripts repo to a tag or commit. Without it, users get the default branch as it is at
   launch. Pinning means a bad push doesn't reach every machine at once; with `scripthub.json`
   `"integrity": { "requirePinnedRef": true }` ScriptHub refuses to run scripts from a branch at all.
-- The launcher's own version is in its first line (`launcher version YY.M.D.N`); bump it when you change the file.
+- The launcher's own version is in its first line (`launcher version ...`); bump it when you change the file.
 
 ## 4. Offline and OOBE
 
@@ -77,8 +77,8 @@ iex (irm https://scripts.example.com)
   when GitHub can't be reached.
 - On shared or client machines, set `$ClearCacheOnExit = $true` to remove the downloaded scripts when ScriptHub
   closes. The repo then can't be opened offline. The copy is kept, with a warning, while a script window started
-  by Run is still open; the next exit removes it. The ScriptHub module, settings and run log stay, and so do
-  temporary run files in `%TEMP%\ScriptHub` (these can include edited copies and parameter values).
+  by Run is still open; the next exit removes it. Temporary run files (edited copies, parameter values) are removed
+  too. The ScriptHub module, settings, run log and copies opened in VS Code (`%TEMP%\ScriptHub\open`) stay.
 - In OOBE the machine needs a network connection: join Wi-Fi on the network screen first.
 
 ## Without your own launcher
@@ -89,7 +89,7 @@ The generic bootstrap in this repo takes parameters, so you can run any repo ad 
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts
 ```
 
-Add `-HubVer v26.12.26.3` to pick a release (default: the newest one; `-HubVer main` for the latest code), and any `Start-ScriptHub` parameter
+Add `-HubVer v1.0.0` to pick a release (default: the newest stable one; `-HubVer main` for the latest code), and any `Start-ScriptHub` parameter
 (`-Path`, `-Ref`, `-Theme`, ...). Plain `iex (irm ...)` can't pass parameters; the scriptblock form can.
 
 ## Private repos

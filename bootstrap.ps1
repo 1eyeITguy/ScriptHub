@@ -5,7 +5,7 @@
 
     (Plain "iex (irm ...)" can't pass parameters; a scriptblock can.) Downloads a ScriptHub release from GitHub
     into %TEMP%, imports it and calls Start-ScriptHub with the parameters you pass. -HubVer picks the release
-    (default: the newest release). Pure ASCII, no BOM; runs on Windows PowerShell 5.1 and PowerShell 7.
+    (default: the newest stable one). Pure ASCII, no BOM; runs on Windows PowerShell 5.1 and PowerShell 7.
     For a fixed setup (your own short URL, a pinned version) use launcher/launcher.ps1 instead.
 #>
 [CmdletBinding(DefaultParameterSetName = 'GitHub')]
@@ -21,8 +21,8 @@ param(
     [switch]$NoUpdateCheck,
     [Parameter(ParameterSetName = 'GitHub')][switch]$ClearCacheOnExit,
 
-    # ScriptHub release tag (e.g. v26.12.26.3), or main for the latest code. Default: the newest release, or the
-    # main branch if there is none.
+    # ScriptHub release tag (e.g. v1.0.0), or main for the latest code. Default: the newest stable release, else the
+    # newest pre-release, else the main branch.
     [string]$HubVer
 )
 
@@ -44,9 +44,10 @@ elseif ($HubVer) {
 }
 else {
     try {
-        $releases = @(Invoke-RestMethod -UseBasicParsing -Uri ('https://api.github.com/repos/{0}/releases?per_page=10' -f $hubRepo) -UserAgent $userAgent -TimeoutSec 15)
+        $releases = @(Invoke-RestMethod -UseBasicParsing -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $hubRepo) -UserAgent $userAgent -TimeoutSec 15)
         if ($releases.Count -eq 1 -and $releases[0] -is [array]) { $releases = @($releases[0]) }
-        $latest = $releases | Where-Object { -not $_.draft } | Select-Object -First 1
+        $releases = @($releases | Where-Object { -not $_.draft })
+        $latest = @(@($releases | Where-Object { -not $_.prerelease }) + $releases) | Select-Object -First 1
         if ($latest) { $HubVer = [string]$latest.tag_name }
     }
     catch { Write-Verbose "Could not list ScriptHub releases: $($_.Exception.Message)" }

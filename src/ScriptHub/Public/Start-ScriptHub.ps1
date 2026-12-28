@@ -40,10 +40,11 @@ function Start-ScriptHub {
         Disables the update notice. Also set by $env:SCRIPTHUB_NO_UPDATE_CHECK = 1.
 
     .PARAMETER ClearCacheOnExit
-        Removes the downloaded copies of this repo when the window closes, so its scripts don't stay on the
-        machine. The repo can't be opened offline afterwards. If a PowerShell window started by Run is still
-        open, the copies are kept (with a warning) because the script may need them; the next exit with this
-        switch removes them. Other repos, settings and the run log are kept. No effect with -Headless.
+        Removes the downloaded copies of this repo and the temporary run files (edited copies, parameter values)
+        when the window closes, so they don't stay on the machine. The repo can't be opened offline afterwards.
+        If a PowerShell window started by Run is still open, they are kept (with a warning) because the script may
+        need them; the next exit with this switch removes them. Other repos, settings, the run log and copies
+        opened in VS Code are kept. No effect with -Headless.
 
     .PARAMETER Headless
         Builds the tree and parses the files without opening a window, and returns a summary object.

@@ -31,6 +31,16 @@ Run the **Every machine** list on each of:
 - [ ] Launcher with `$ClearCacheOnExit = $true`: closing ScriptHub removes the repo from the `cache` folder; with a
       script window still open it is kept and the console shows a warning
 
+## PowerShell Gallery (each Beta and Stable release)
+
+Do these after publishing, once in PowerShell 7 and once in Windows PowerShell 5.1:
+
+- [ ] Install it as the README says: no errors, and `Start-ScriptHub` opens the window
+- [ ] The toolbar and About show the right version, e.g. `1.0.0-beta1`
+- [ ] 5.1 with the default Restricted policy: the README's `Set-ExecutionPolicy` line is enough to make it load
+- [ ] Without the pre-release switch, a Beta isn't found or installed
+- [ ] From the second release on: the older version shows the update notice, and its command updates ScriptHub
+
 ## OOBE only
 
 - [ ] Launch with no network: a clear message, nothing crashes. Join Wi-Fi, run the line again: it works

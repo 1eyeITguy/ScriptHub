@@ -43,5 +43,14 @@ Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts -Headless   # no wind
 
 ## Versions
 
-Versions are date-based (`YY.M.D.N`, UTC) and set only by `build/New-ScriptHubVersion.ps1`. Don't edit
-`ModuleVersion` by hand.
+Versions follow [Semantic Versioning](https://semver.org): a new major version means existing launchers,
+`scripthub.json` files or parameters need a change. Pre-releases are `1.0.0-beta1`, `1.0.0-beta2`, and so on (one
+digit). Don't edit `ModuleVersion` or `Prerelease` by hand.
+
+To release (maintainer):
+
+1. Finish the manual pass in [docs/testing.md](docs/testing.md).
+2. `./build/New-ScriptHubVersion.ps1 -Version 1.0.0-beta1`, review the diff, commit, push and wait for CI.
+3. Tag that commit `v1.0.0-beta1`, push the tag and create the GitHub Release, marked as a pre-release for a Beta.
+4. `publish.yml` runs CI again, then waits for approval in the `release` environment before it publishes to the
+   PowerShell Gallery. A published version can't be deleted or replaced, only unlisted.

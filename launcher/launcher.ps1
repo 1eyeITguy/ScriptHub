@@ -11,7 +11,7 @@
     $Owner  = 'your-github-user'    # owner of the scripts repo
     $Repo   = 'my-scripts'          # the scripts repo
     $Path   = ''                    # folder inside the repo to browse ('' = repo root, or what scripthub.json says)
-    $HubVer = ''                    # ScriptHub release tag to pin (e.g. 'v26.12.26.3'), '' = newest release, 'main' = latest code
+    $HubVer = ''                    # ScriptHub release tag to pin (e.g. 'v1.0.0'), '' = newest stable release, 'main' = latest code
     $Ref    = ''                    # optional: pin the scripts repo to a tag or commit SHA ('' = default branch)
     $ClearCacheOnExit = $false      # $true = remove the downloaded scripts when ScriptHub closes (no offline use of the repo)
 
@@ -63,10 +63,11 @@
     $manifest = $null
     $saved = $false
     try {
-        # Blank $HubVer = the newest release (pre-releases included while ScriptHub is Alpha/Beta).
+        # Blank $HubVer = the newest stable release, or the newest pre-release until there is a stable one.
         if (-not $HubVer) {
-            $releases = Invoke-RestMethod -UseBasicParsing -Uri ('https://api.github.com/repos/{0}/releases?per_page=10' -f $HubRepo) -UserAgent 'ScriptHub-launcher'
-            $latest = @($releases | Where-Object { -not $_.draft }) | Select-Object -First 1
+            $releases = Invoke-RestMethod -UseBasicParsing -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $HubRepo) -UserAgent 'ScriptHub-launcher'
+            $releases = @($releases | Where-Object { -not $_.draft })
+            $latest = @(@($releases | Where-Object { -not $_.prerelease }) + $releases) | Select-Object -First 1
             if (-not $latest -or [string]$latest.tag_name -notmatch '^[A-Za-z0-9._-]+$') { throw 'No ScriptHub release found.' }
             $HubVer = [string]$latest.tag_name
             Write-Step ('Newest ScriptHub release: {0}' -f $HubVer)

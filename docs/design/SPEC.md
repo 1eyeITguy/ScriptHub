@@ -429,6 +429,12 @@ If the script has a top-level `param()` block, show a compact form above the Run
 
 ## 17. Versioning, releases, and documentation
 
+> **Changed 2026-12-28:** versions are now SemVer (`1.0.0-beta1`, then `1.0.0`), Betas are published to the PowerShell
+> Gallery as pre-releases, and `publish.yml` runs for every published GitHub Release. This replaces the date-based
+> scheme in 17.1, the "Stable only" rules in 13 (item 20), 14, 15 and 17.4, and the version examples elsewhere in this
+> document. Reasons: a Gallery pre-release label needs a three-part version, and a Gallery package can't sensibly go
+> from `26.x` down to `1.x` later. See CONTRIBUTING.md for the current release steps.
+
 ### 17.1 Versioning (date-based, like OSDCloud)
 - Version format `YY.M.D.N`: two-digit year, month, day (no zero padding), and N = the release number for that day starting at 1. Examples: `26.12.24.1`, then a second release the same day is `26.12.24.2`. This is a valid .NET/PowerShell `[version]` (four integer parts), so `ModuleVersion = '26.12.24.1'` in the manifest, and versions sort correctly with `[version]` comparison and in the PowerShell Gallery.
 - Git tag and GitHub Release name: `v26.12.24.1`. Launcher `$HubVer` pins to the tag. Use the UTC date so CI and local runs agree; document this.

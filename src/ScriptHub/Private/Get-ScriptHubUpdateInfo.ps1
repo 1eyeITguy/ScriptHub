@@ -2,16 +2,20 @@
 # and failures are silent.
 
 function ConvertTo-ScriptHubReleaseVersion {
-    # 'v26.12.24.2' -> [version]; $null when the tag isn't a version.
+    # 'v1.0.0-beta1' -> @{ Text = '1.0.0-beta1'; Key = [version] }. Compare the Keys: alpha < beta < rc < stable
+    # ([semver] doesn't exist in 5.1). $null for anything else, including the first alphas' date versions
+    # (26.12.26.3), which would otherwise count as newer than 1.0.0.
     [CmdletBinding()]
     param([AllowNull()][AllowEmptyString()][string]$Tag)
 
-    if (-not $Tag) { return $null }
-    $text = $Tag.Trim()
-    if ($text.StartsWith('v') -or $text.StartsWith('V')) { $text = $text.Substring(1) }
-    $version = $null
-    if ([version]::TryParse($text, [ref]$version)) { return $version }
-    return $null
+    if ([string]$Tag -notmatch '^\s*v?(?<core>\d{1,5}\.\d{1,5}\.\d{1,5})(-(?<label>alpha|beta|rc)(?<number>\d{1,3}))?\s*$') { return $null }
+    $text = $Matches['core']
+    $rank = 9000
+    if ($Matches['label']) {
+        $text += '-' + $Matches['label'].ToLowerInvariant() + $Matches['number']
+        $rank = @{ alpha = 1000; beta = 2000; rc = 3000 }[$Matches['label']] + [int]$Matches['number']
+    }
+    return [pscustomobject]@{ Text = $text; Key = [version]('{0}.{1}' -f $Matches['core'], $rank) }
 }
 
 function Select-ScriptHubLatestRelease {
@@ -28,9 +32,10 @@ function Select-ScriptHubLatestRelease {
         if ($prerelease -and -not $AllowPrerelease) { continue }
         $version = ConvertTo-ScriptHubReleaseVersion -Tag ([string](Get-ScriptHubJsonValue -Object $release -Name 'tag_name'))
         if ($null -eq $version) { continue }
-        if ($null -eq $best -or $version -gt $best.Version) {
+        if ($null -eq $best -or $version.Key -gt $best.Key) {
             $best = [pscustomobject]@{
-                Version      = $version
+                Version      = $version.Text
+                Key          = $version.Key
                 Url          = [string](Get-ScriptHubJsonValue -Object $release -Name 'html_url')
                 IsPrerelease = $prerelease
             }
@@ -71,7 +76,7 @@ function Get-ScriptHubUpdateInfo {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory = $true)][hashtable]$Settings,
-        [version]$CurrentVersion = $script:ModuleVersion,
+        [string]$CurrentVersion = $script:ModuleVersionText,
         [string]$Maturity = $script:ModuleMaturity,
         [string]$InstallKind = '',
         [switch]$Force,
@@ -79,7 +84,9 @@ function Get-ScriptHubUpdateInfo {
     )
 
     try {
-        if ($CurrentVersion -le [version]'0.0.0' -and -not $Force) { return $null }   # development build
+        if ($CurrentVersion -eq '0.0.0' -and -not $Force) { return $null }   # development build
+        $current = ConvertTo-ScriptHubReleaseVersion -Tag $CurrentVersion
+        $currentKey = $(if ($current) { $current.Key } else { [version]'0.0.0.0' })   # date version: older than any release
 
         $lastCheck = ConvertTo-ScriptHubUtcDate -Value $Settings['LastUpdateCheck']
         if ($null -eq $lastCheck) { $lastCheck = [datetime]::MinValue }
@@ -108,14 +115,17 @@ function Get-ScriptHubUpdateInfo {
         }
 
         $latestVersion = ConvertTo-ScriptHubReleaseVersion -Tag ([string]$Settings['LatestVersion'])
-        if ($null -eq $latestVersion -or $latestVersion -le $CurrentVersion) { return $null }
-        if ([string]$Settings['SkippedVersion'] -eq [string]$latestVersion) { return $null }
+        if ($null -eq $latestVersion -or $latestVersion.Key -le $currentKey) { return $null }
+        if ([string]$Settings['SkippedVersion'] -eq $latestVersion.Text) { return $null }
         if ($Settings['LatestIsPrerelease'] -eq $true -and $Maturity -eq 'Stable') { return $null }
 
         if (-not $InstallKind) { $InstallKind = Get-ScriptHubInstallKind }
-        $hint = $(if ($InstallKind -eq 'Gallery') { 'Run Update-Module ScriptHub to update.' } else { ('Update $HubVer in your launcher to v{0}.' -f $latestVersion) })
+        $hint = 'Update $HubVer in your launcher to v{0}.' -f $latestVersion.Text
+        if ($InstallKind -eq 'Gallery') {
+            $hint = 'Run Update-Module ScriptHub{0} to update.' -f $(if ($Settings['LatestIsPrerelease'] -eq $true) { ' -AllowPrerelease' } else { '' })
+        }
         return [pscustomobject]@{
-            Version      = $latestVersion
+            Version      = $latestVersion.Text
             Url          = [string]$Settings['LatestVersionUrl']
             IsPrerelease = ($Settings['LatestIsPrerelease'] -eq $true)
             Current      = $CurrentVersion

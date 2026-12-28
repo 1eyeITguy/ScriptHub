@@ -1,0 +1,37 @@
+name: Publish to PowerShell Gallery
+
+# Runs for every published GitHub Release, pre-releases included. The publish job waits for approval in the
+# "release" environment, which also holds the PSGALLERY_API_KEY secret.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: windows-latest
+    environment: release
+    steps:
+      # This repo uses SHA-256 object IDs, which actions/checkout can't fetch.
+      - name: Checkout
+        shell: pwsh
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}"
+          git fetch --quiet --depth 1 origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Publish
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+          API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: ./build/Publish-ScriptHub.ps1 -Tag $env:TAG -IsPrerelease $env:IS_PRERELEASE -ApiKey $env:API_KEY

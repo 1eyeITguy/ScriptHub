@@ -1,8 +1,8 @@
 # Changelog
 
 All notable changes to ScriptHub are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based (`YY.M.D.N`, UTC);
-Alpha/Beta/Stable is a maturity label, not part of the version.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org)
+from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and are older than 1.0.0.
 
 ## [Unreleased]
 
@@ -18,7 +18,9 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 - Toolbar **...** menu: Clear downloaded copies (keeps the one on screen) and Open ScriptHub data folder.
 - `scripthub.json` `folders`: an icon and a description per folder.
 - `Start-ScriptHub -ClearCacheOnExit` (launcher: `$ClearCacheOnExit = $true`): removes the downloaded copies of the
-  repo when the window closes. They are kept, with a warning, while a script window started by Run is still open.
+  repo and the temporary run files when the window closes. They are kept, with a warning, while a script window
+  started by Run is still open.
+- Publishing to the PowerShell Gallery: `build/Publish-ScriptHub.ps1`, run by `publish.yml` for a GitHub Release.
 - Dark title bar in the dark theme, and a ScriptHub window and taskbar icon.
 - Windows High Contrast: ScriptHub switches to the system's contrast colors.
 - Launchers: `$HubVer = 'main'` follows the latest code on the main branch, for testing without a release.
@@ -31,6 +33,10 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ### Changed
 
+- Versions are now `X.Y.Z`, with `-beta1` and so on for pre-releases, instead of dates. Anyone on an alpha is
+  offered the new versions, although `26.12.26.3` looks like a higher number.
+- Launchers and the bootstrap with a blank `$HubVer` / `-HubVer` use the newest **stable** release. They only use a
+  pre-release until there is a stable one. Copy the new template to get this in your own launcher.
 - **Run elevated** is off by default. It is preselected only for scripts that ask for admin
   (`#Requires -RunAsAdministrator`, `# scripthub: elevate=true` or `tags=admin`), or when `scripthub.json` has
   `"elevate": true`.

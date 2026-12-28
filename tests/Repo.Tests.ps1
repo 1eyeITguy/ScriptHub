@@ -36,7 +36,8 @@ Describe 'ASCII-only sources' {
 Describe 'Version consistency' {
     BeforeAll {
         $moduleInfo = Test-ModuleManifest -Path (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psd1') -ErrorAction Stop
-        $manifest = @{ ModuleVersion = $moduleInfo.Version.ToString() }
+        $manifest = @{ Version = $moduleInfo.Version.ToString() }
+        if ($moduleInfo.PrivateData.PSData['Prerelease']) { $manifest.Version += '-' + $moduleInfo.PrivateData.PSData['Prerelease'] }
         $changelog = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)
     }
 
@@ -45,17 +46,56 @@ Describe 'Version consistency' {
     }
 
     It 'manifest version matches the newest CHANGELOG release (0.0.0 before the first release)' {
-        $match = [regex]::Match($changelog, '(?m)^## \[(\d+\.\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}')
+        $match = [regex]::Match($changelog, '(?m)^## \[(\d[^\]]*)\] - \d{4}-\d{2}-\d{2}')
         if ($match.Success) {
-            $manifest.ModuleVersion | Should -Be $match.Groups[1].Value
+            $manifest.Version | Should -Be $match.Groups[1].Value
         }
         else {
-            $manifest.ModuleVersion | Should -Be '0.0.0'
+            $manifest.Version | Should -Be '0.0.0'
         }
     }
 
-    It 'manifest version is 0.0.0 or date-based YY.M.D.N' {
-        $manifest.ModuleVersion | Should -Match '^(0\.0\.0|\d{2}\.([1-9]|1[0-2])\.([1-9]|[12]\d|3[01])\.[1-9]\d*)$'
+    It 'manifest version is X.Y.Z or X.Y.Z-beta1 (26.12.26.3: the last date-based alpha)' {
+        $manifest.Version | Should -Match '^(26\.12\.26\.3|\d+\.\d+\.\d+(-(alpha|beta|rc)[1-9])?)$'
+    }
+}
+
+Describe 'New-ScriptHubVersion.ps1' {
+    BeforeEach {
+        $work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        foreach ($folder in 'build', 'src\ScriptHub') { $null = New-Item -ItemType Directory -Path (Join-Path $work $folder) }
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'build\New-ScriptHubVersion.ps1') -Destination (Join-Path $work 'build')
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psd1'), (Join-Path $repoRoot 'src\ScriptHub\ScriptHub.psm1') -Destination (Join-Path $work 'src\ScriptHub')
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'CHANGELOG.md') -Destination $work
+        $script = Join-Path $work 'build\New-ScriptHubVersion.ps1'
+        $psd1 = Join-Path $work 'src\ScriptHub\ScriptHub.psd1'
+    }
+
+    It 'sets a beta, then the next beta, then the stable release' {
+        foreach ($version in '1.0.0-beta1', '1.0.0-beta2', '1.0.0') {
+            & $script -Version $version 6>$null | Should -Be $version
+            # Not Test-ModuleManifest: 5.1 caches the result for a path and version.
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($psd1, [ref]$null, [ref]$null)
+            $data = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $false).SafeGetValue()
+            $core, $label = $version -split '-'
+            $data.ModuleVersion | Should -Be $core
+            [string]$data.PrivateData.PSData['Prerelease'] | Should -Be ([string]$label)
+            $data.PrivateData.PSData['Tags'] | Should -Not -Contain 'Alpha'
+            $log = [System.IO.File]::ReadAllText((Join-Path $work 'CHANGELOG.md'))
+            [regex]::Match($log, '(?m)^## \[(\d[^\]]*)\]').Groups[1].Value | Should -Be $version
+            $log | Should -Match ('(?m)^\[Unreleased\]: \S+/compare/v{0}\.\.\.HEAD' -f [regex]::Escape($version))
+        }
+        $log | Should -Match '(?m)^\[1\.0\.0\]: \S+/compare/v1\.0\.0-beta2\.\.\.v1\.0\.0'
+        $log | Should -Match '(?m)^\[1\.0\.0-beta1\]: \S+/compare/v26\.12\.26\.3\.\.\.v1\.0\.0-beta1'
+    }
+
+    It 'refuses <Version>' -ForEach @(@{ Version = '26.12.28.1' }, @{ Version = '1.0.0-beta10' }, @{ Version = '1.0.0-beta.1' }, @{ Version = 'v1.0.0' }) {
+        { & $script -Version $Version } | Should -Throw
+    }
+
+    It 'refuses to go back' {
+        $null = & $script -Version '1.0.0' 6>$null
+        { & $script -Version '1.0.0-beta2' } | Should -Throw '*not newer*'
     }
 }
 
@@ -73,8 +113,23 @@ Describe 'Launchers' {
         $text | Should -Match ([regex]::Escape("'$projectRepo'"))
     }
 
-    It 'the launcher sets $HubVer to a release tag in YY.M.D.N form, main, or blank' {
+    It '<Name> picks the newest stable release, and a pre-release only until there is one' -ForEach @(@{ Name = 'launcher\launcher.ps1' }, @{ Name = 'bootstrap.ps1' }) {
+        # Runs the selection line from the file itself.
+        $line = [regex]::Match([System.IO.File]::ReadAllText((Join-Path $repoRoot $Name)), '(?m)^\s*(\$latest = @\(@\(.+?)\r?$').Groups[1].Value
+        $line | Should -Not -BeNullOrEmpty
+        $releases = @([pscustomobject]@{ tag_name = 'v1.1.0-beta1'; prerelease = $true }, [pscustomobject]@{ tag_name = 'v1.0.0'; prerelease = $false }, [pscustomobject]@{ tag_name = 'v0.9.0'; prerelease = $false })
+        . ([scriptblock]::Create($line))
+        $latest.tag_name | Should -Be 'v1.0.0'
+        $releases = @($releases[0])
+        . ([scriptblock]::Create($line))
+        $latest.tag_name | Should -Be 'v1.1.0-beta1'
+        $releases = @()
+        . ([scriptblock]::Create($line))
+        $latest | Should -BeNullOrEmpty
+    }
+
+    It 'the launcher sets $HubVer to a release tag, main, or blank' {
         $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'launcher\launcher.ps1'))
-        $text | Should -Match "(?m)^\s*\`$HubVer\s*=\s*'(v\d{2}\.\d{1,2}\.\d{1,2}\.\d+|main|)'"
+        $text | Should -Match "(?m)^\s*\`$HubVer\s*=\s*'(v\d+\.\d+\.\d+(-(alpha|beta|rc)\d)?|main|)'"
     }
 }

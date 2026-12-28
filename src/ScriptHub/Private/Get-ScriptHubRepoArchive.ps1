@@ -43,7 +43,7 @@ function Get-ScriptHubUserAgent {
     [OutputType([string])]
     param()
 
-    return ('ScriptHub/{0}' -f $script:ModuleVersion)
+    return ('ScriptHub/{0}' -f $script:ModuleVersionText)
 }
 
 function Save-ScriptHubDownload {
@@ -369,7 +369,7 @@ function Save-ScriptHubCacheEntry {
         ref              = $Ref
         sha              = $Sha
         downloadedAt     = [datetime]::UtcNow.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
-        scriptHubVersion = [string]$script:ModuleVersion
+        scriptHubVersion = $script:ModuleVersionText
     }
     $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
     [System.IO.File]::WriteAllText((Join-Path -Path $Staging -ChildPath 'cache.json'), (ConvertTo-Json -InputObject $info -Depth 5), $utf8)
@@ -471,7 +471,8 @@ function Remove-ScriptHubCachedCopy {
 }
 
 function Clear-ScriptHubCacheOnExit {
-    # Start-ScriptHub -ClearCacheOnExit: removes every cached ref of the repo, unless a script may still use it.
+    # Start-ScriptHub -ClearCacheOnExit: removes every cached ref of the repo and the temporary run folders (edited
+    # copies, parameter values), unless a script may still use them.
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Owner, [Parameter(Mandatory = $true)][string]$Repo)
 
@@ -480,6 +481,7 @@ function Clear-ScriptHubCacheOnExit {
         return
     }
     Clear-ScriptHubCache -Owner $Owner -Repo $Repo -Confirm:$false
+    Clear-ScriptHubRunFolder -RunRoot (Get-ScriptHubRunRoot)
 }
 
 # ---------------------------------------------------------------- orchestration

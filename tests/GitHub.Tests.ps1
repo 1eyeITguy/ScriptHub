@@ -293,10 +293,34 @@ Describe 'Download, cache and offline fallback' {
             Write-TestFile -Path (Join-Path $script:OtherCache 'main-aaaaaa\files\x.ps1') -Text '1'
             InModuleScope ScriptHub { $script:RunProcesses.Clear() }
             Mock -ModuleName ScriptHub Invoke-ScriptHubSourceLoad { return $null }   # closed while loading
+            $global:ScriptHubTestRunRoot = Join-Path $env:SCRIPTHUB_SETTINGS_DIR 'run'
+            Mock -ModuleName ScriptHub Get-ScriptHubRunRoot { return $global:ScriptHubTestRunRoot }
+            $script:RunFolder = Join-Path $global:ScriptHubTestRunRoot ([guid]::NewGuid().ToString())
+            Write-TestFile -Path (Join-Path $script:RunFolder 'run.clixml') -Text '1'
+            Write-TestFile -Path (Join-Path $global:ScriptHubTestRunRoot 'keep\x.txt') -Text '1'
         }
         AfterEach {
             InModuleScope ScriptHub { $script:RunProcesses.Clear() }
             Remove-Item Env:\SCRIPTHUB_SETTINGS_DIR -ErrorAction SilentlyContinue
+            Remove-Variable -Name ScriptHubTestRunRoot -Scope Global -ErrorAction SilentlyContinue
+        }
+
+        It 'removes run folders, but not one another run window is using' {
+            $busy = Join-Path $global:ScriptHubTestRunRoot ([guid]::NewGuid().ToString())
+            Write-TestFile -Path (Join-Path $busy 'edited.ps1') -Text '1'
+            $start = New-Object System.Diagnostics.ProcessStartInfo -ArgumentList "$env:SystemRoot\System32\cmd.exe", '/c pause'
+            $start.WorkingDirectory = $busy
+            $start.UseShellExecute = $false
+            $start.CreateNoWindow = $true
+            $start.RedirectStandardInput = $true
+            $process = [System.Diagnostics.Process]::Start($start)
+            try {
+                InModuleScope ScriptHub { Clear-ScriptHubCacheOnExit -Owner 'contoso' -Repo 'it-scripts' }
+                Test-Path -LiteralPath $script:RunFolder | Should -BeFalse
+                Test-Path -LiteralPath (Join-Path $busy 'edited.ps1') | Should -BeTrue
+                Test-Path -LiteralPath (Join-Path $global:ScriptHubTestRunRoot 'keep\x.txt') | Should -BeTrue
+            }
+            finally { $process.Kill(); $process.WaitForExit(); $process.Dispose() }
         }
 
         It 'Start-ScriptHub clears only this repo, and only with the switch' {
@@ -312,6 +336,7 @@ Describe 'Download, cache and offline fallback' {
             InModuleScope ScriptHub { $script:RunProcesses[$PID] = (Get-Process -Id $PID).ProcessName }
             $warnings = @(InModuleScope ScriptHub { Clear-ScriptHubCacheOnExit -Owner 'contoso' -Repo 'it-scripts' } 3>&1)
             [string]$warnings[0] | Should -Match 'still open'
+            Test-Path -LiteralPath $script:RunFolder | Should -BeTrue
             Test-Path -LiteralPath $script:RepoCache | Should -BeTrue
 
             InModuleScope ScriptHub { $script:RunProcesses[$PID] = 'reused-id' }
@@ -604,29 +629,52 @@ Describe 'Update notice' {
     BeforeAll {
         $script:Releases = @'
 [
-  { "tag_name": "v26.12.30.1", "html_url": "https://example.invalid/pre", "prerelease": true, "draft": false },
-  { "tag_name": "v26.12.20.1", "html_url": "https://example.invalid/stable", "prerelease": false, "draft": false },
-  { "tag_name": "v27.1.1.1", "html_url": "https://example.invalid/draft", "prerelease": false, "draft": true },
+  { "tag_name": "v26.12.26.3", "html_url": "https://example.invalid/old", "prerelease": true, "draft": false },
+  { "tag_name": "v1.1.0-beta2", "html_url": "https://example.invalid/pre", "prerelease": true, "draft": false },
+  { "tag_name": "v1.1.0-beta1", "html_url": "https://example.invalid/pre1", "prerelease": true, "draft": false },
+  { "tag_name": "v1.0.1", "html_url": "https://example.invalid/stable", "prerelease": false, "draft": false },
+  { "tag_name": "v2.0.0", "html_url": "https://example.invalid/draft", "prerelease": false, "draft": true },
   { "tag_name": "nightly", "html_url": "https://example.invalid/n", "prerelease": false, "draft": false }
 ]
 '@
     }
 
+    It 'orders alpha, beta, rc and stable, and ignores date versions' {
+        InModuleScope ScriptHub {
+            $keys = @('v1.0.0-alpha9', '1.0.0-beta1', 'v1.0.0-beta2', 'v1.0.0-beta10', 'v1.0.0-rc1', 'v1.0.0', 'v1.0.1-beta1', 'v1.10.0') | ForEach-Object { (ConvertTo-ScriptHubReleaseVersion -Tag $_).Key }
+            for ($i = 1; $i -lt $keys.Count; $i++) { $keys[$i] | Should -BeGreaterThan $keys[$i - 1] }
+            foreach ($tag in 'v26.12.26.3', 'nightly', '', '1.0', 'v1.0.0-preview1') { ConvertTo-ScriptHubReleaseVersion -Tag $tag | Should -BeNullOrEmpty }
+        }
+    }
+
+    It 'offers <Current> the update to <Expected>' -ForEach @(
+        @{ Current = '26.12.26.3'; Maturity = 'Alpha'; Tag = 'v1.0.0-beta1'; Pre = 'true'; Expected = '1.0.0-beta1' }
+        @{ Current = '1.0.0-beta1'; Maturity = 'Beta'; Tag = 'v1.0.0'; Pre = 'false'; Expected = '1.0.0' }
+    ) {
+        $json = '[{ "tag_name": "' + $Tag + '", "html_url": "u", "prerelease": ' + $Pre + ', "draft": false }]'
+        $info = InModuleScope ScriptHub -Parameters @{ J = $json; C = $Current; M = $Maturity } {
+            param($J, $C, $M)
+            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion $C -Maturity $M -InstallKind 'Gallery' -ReleasesJson $J
+        }
+        $info.Version | Should -Be $Expected
+        $info.Hint.Contains('-AllowPrerelease') | Should -Be ($Pre -eq 'true')
+    }
+
     It 'Stable sees only stable releases' {
         $info = InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
             param($J)
-            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '26.12.1.1' -Maturity 'Stable' -InstallKind 'Gallery' -ReleasesJson $J
+            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery' -ReleasesJson $J
         }
-        $info.Version | Should -Be ([version]'26.12.20.1')
+        $info.Version | Should -Be '1.0.1'
         $info.Hint | Should -Match 'Update-Module'
     }
 
     It 'Alpha/Beta see pre-releases too; launcher users get the $HubVer hint' {
         $info = InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
             param($J)
-            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '26.12.1.1' -Maturity 'Alpha' -InstallKind 'Launcher' -ReleasesJson $J
+            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.0-beta1' -Maturity 'Beta' -InstallKind 'Launcher' -ReleasesJson $J
         }
-        $info.Version | Should -Be ([version]'26.12.30.1')
+        $info.Version | Should -Be '1.1.0-beta2'
         $info.IsPrerelease | Should -BeTrue
         $info.Hint | Should -Match 'HubVer'
     }
@@ -634,8 +682,8 @@ Describe 'Update notice' {
     It 'nothing when current, skipped, or a development build' {
         InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
             param($J)
-            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '26.12.20.1' -Maturity 'Stable' -ReleasesJson $J | Should -BeNullOrEmpty
-            Get-ScriptHubUpdateInfo -Settings @{ SkippedVersion = '26.12.20.1' } -CurrentVersion '26.12.1.1' -Maturity 'Stable' -ReleasesJson $J | Should -BeNullOrEmpty
+            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.1' -Maturity 'Stable' -ReleasesJson $J | Should -BeNullOrEmpty
+            Get-ScriptHubUpdateInfo -Settings @{ SkippedVersion = '1.0.1' } -CurrentVersion '1.0.0' -Maturity 'Stable' -ReleasesJson $J | Should -BeNullOrEmpty
             Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '0.0.0' -Maturity 'Alpha' | Should -BeNullOrEmpty
         }
     }
@@ -643,16 +691,16 @@ Describe 'Update notice' {
     It 'asks GitHub at most once per 24 hours and never throws' {
         Mock -ModuleName ScriptHub Save-ScriptHubDownload { throw 'offline' }
         InModuleScope ScriptHub {
-            $recent = @{ LastUpdateCheck = [datetime]::UtcNow.AddHours(-1).ToString('o'); LatestVersion = '26.12.20.1'; LatestVersionUrl = 'u'; LatestIsPrerelease = $false }
-            (Get-ScriptHubUpdateInfo -Settings $recent -CurrentVersion '26.12.1.1' -Maturity 'Stable' -InstallKind 'Gallery').Version | Should -Be ([version]'26.12.20.1')
+            $recent = @{ LastUpdateCheck = [datetime]::UtcNow.AddHours(-1).ToString('o'); LatestVersion = '1.0.1'; LatestVersionUrl = 'u'; LatestIsPrerelease = $false }
+            (Get-ScriptHubUpdateInfo -Settings $recent -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery').Version | Should -Be '1.0.1'
             # PowerShell 7 reads the stored stamp back as a DateTime.
             $recent.LastUpdateCheck = [datetime]::UtcNow.AddHours(-2)
-            (Get-ScriptHubUpdateInfo -Settings $recent -CurrentVersion '26.12.1.1' -Maturity 'Stable' -InstallKind 'Gallery').Version | Should -Be ([version]'26.12.20.1')
+            (Get-ScriptHubUpdateInfo -Settings $recent -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery').Version | Should -Be '1.0.1'
 
             $old = @{ LastUpdateCheck = [datetime]::UtcNow.AddDays(-2).ToString('o') }
-            Get-ScriptHubUpdateInfo -Settings $old -CurrentVersion '26.12.1.1' -Maturity 'Stable' | Should -BeNullOrEmpty
+            Get-ScriptHubUpdateInfo -Settings $old -CurrentVersion '1.0.0' -Maturity 'Stable' | Should -BeNullOrEmpty
             # A failed check counts too: an offline PC doesn't wait for the timeout on every launch.
-            Get-ScriptHubUpdateInfo -Settings $old -CurrentVersion '26.12.1.1' -Maturity 'Stable' | Should -BeNullOrEmpty
+            Get-ScriptHubUpdateInfo -Settings $old -CurrentVersion '1.0.0' -Maturity 'Stable' | Should -BeNullOrEmpty
         }
         Should -Invoke -ModuleName ScriptHub Save-ScriptHubDownload -Times 1 -Exactly
     }

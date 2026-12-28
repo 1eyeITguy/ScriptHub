@@ -10,9 +10,8 @@ function Get-ScriptHubAboutInfo {
     $versionText = 'Development build (not a release)'
     $releaseUri = $projectUri + '/releases'
     if (-not $isDev) {
-        $versionText = 'Version {0}' -f $script:ModuleVersion
-        if ($script:ModuleMaturity -ne 'Stable') { $versionText += ' ({0})' -f $script:ModuleMaturity }
-        $releaseUri = '{0}/releases/tag/v{1}' -f $projectUri, $script:ModuleVersion
+        $versionText = 'Version {0}' -f $script:ModuleVersionText
+        $releaseUri = '{0}/releases/tag/v{1}' -f $projectUri, $script:ModuleVersionText
     }
     $build = $script:ModuleBuild
     if ($build -and $build.Kind -eq 'Branch') {
@@ -28,7 +27,7 @@ function Get-ScriptHubAboutInfo {
     }
 
     return [pscustomobject]@{
-        Version     = $(if ($isDev) { 'dev' } else { [string]$script:ModuleVersion })
+        Version     = $(if ($isDev) { 'dev' } else { $script:ModuleVersionText })
         Maturity    = $script:ModuleMaturity
         VersionText = $versionText
         Description = 'Browse a folder of scripts in a GitHub repo, a network share or on disk, read them with syntax highlighting, and run one in a new PowerShell window with a single click. Runs on Windows PowerShell 5.1 and PowerShell 7.'
