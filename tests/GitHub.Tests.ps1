@@ -308,19 +308,20 @@ Describe 'Download, cache and offline fallback' {
         It 'removes run folders, but not one another run window is using' {
             $busy = Join-Path $global:ScriptHubTestRunRoot ([guid]::NewGuid().ToString())
             Write-TestFile -Path (Join-Path $busy 'edited.ps1') -Text '1'
-            $start = New-Object System.Diagnostics.ProcessStartInfo -ArgumentList "$env:SystemRoot\System32\cmd.exe", '/c pause'
+            $start = New-Object System.Diagnostics.ProcessStartInfo -ArgumentList "$env:SystemRoot\System32\ping.exe", '-n 60 127.0.0.1'   # stays open, with or without a console
             $start.WorkingDirectory = $busy
             $start.UseShellExecute = $false
             $start.CreateNoWindow = $true
-            $start.RedirectStandardInput = $true
+            $start.RedirectStandardOutput = $true
             $process = [System.Diagnostics.Process]::Start($start)
             try {
                 InModuleScope ScriptHub { Clear-ScriptHubCacheOnExit -Owner 'contoso' -Repo 'it-scripts' }
+                $process.HasExited | Should -BeFalse
                 Test-Path -LiteralPath $script:RunFolder | Should -BeFalse
                 Test-Path -LiteralPath (Join-Path $busy 'edited.ps1') | Should -BeTrue
                 Test-Path -LiteralPath (Join-Path $global:ScriptHubTestRunRoot 'keep\x.txt') | Should -BeTrue
             }
-            finally { $process.Kill(); $process.WaitForExit(); $process.Dispose() }
+            finally { if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }; $process.Dispose() }
         }
 
         It 'Start-ScriptHub clears only this repo, and only with the switch' {
