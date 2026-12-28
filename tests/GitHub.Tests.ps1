@@ -670,6 +670,18 @@ Describe 'Update notice' {
         $info.Hint | Should -Match 'Update-Module'
     }
 
+    It 'shows the update command of the tool that installed ScriptHub: <Expected>' -ForEach @(
+        @{ Xml = '<T>Microsoft.PowerShell.PSResourceGet.UtilClasses.ResourceType</T>'; Pre = $false; Expected = 'Update-PSResource ScriptHub' }
+        @{ Xml = '<T>Microsoft.PowerShell.PSResourceGet.UtilClasses.ResourceType</T>'; Pre = $true; Expected = 'Update-PSResource ScriptHub -Prerelease' }
+        @{ Xml = '<S N="PackageManagementProvider">NuGet</S>'; Pre = $true; Expected = 'Update-Module ScriptHub -AllowPrerelease' }
+        @{ Xml = ''; Pre = $false; Expected = 'Update-Module ScriptHub' }
+    ) {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $folder
+        if ($Xml) { [System.IO.File]::WriteAllText((Join-Path $folder 'PSGetModuleInfo.xml'), $Xml) }
+        InModuleScope ScriptHub -Parameters @{ F = $folder; P = $Pre } { param($F, $P) Get-ScriptHubUpdateCommand -ModuleRoot $F -Prerelease:$P } | Should -BeExactly $Expected
+    }
+
     It 'Alpha/Beta see pre-releases too; launcher users get the $HubVer hint' {
         $info = InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
             param($J)

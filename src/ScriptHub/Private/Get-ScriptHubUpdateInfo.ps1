@@ -69,6 +69,22 @@ function Get-ScriptHubInstallKind {
     return 'Launcher'
 }
 
+function Get-ScriptHubUpdateCommand {
+    # The update command of the tool that installed this copy. Both tools leave PSGetModuleInfo.xml in the module
+    # folder; the one from Install-PSResource names a PSResourceGet type.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$ModuleRoot = $script:ModuleRoot, [switch]$Prerelease)
+
+    $text = ''
+    try { $text = [System.IO.File]::ReadAllText((Join-Path $ModuleRoot 'PSGetModuleInfo.xml')) }
+    catch { Write-Verbose "No install information: $($_.Exception.Message)" }
+    if ($text.Contains('<T>Microsoft.PowerShell.PSResourceGet.')) {
+        return 'Update-PSResource ScriptHub' + $(if ($Prerelease) { ' -Prerelease' } else { '' })
+    }
+    return 'Update-Module ScriptHub' + $(if ($Prerelease) { ' -AllowPrerelease' } else { '' })
+}
+
 function Get-ScriptHubUpdateInfo {
     # Returns @{ Version; Url; IsPrerelease; Current; Hint } when a newer release should be offered, else $null.
     # Asks GitHub at most once per 24 hours (results are kept in Settings); never throws.
@@ -122,7 +138,7 @@ function Get-ScriptHubUpdateInfo {
         if (-not $InstallKind) { $InstallKind = Get-ScriptHubInstallKind }
         $hint = 'Update $HubVer in your launcher to v{0}.' -f $latestVersion.Text
         if ($InstallKind -eq 'Gallery') {
-            $hint = 'Run Update-Module ScriptHub{0} to update.' -f $(if ($Settings['LatestIsPrerelease'] -eq $true) { ' -AllowPrerelease' } else { '' })
+            $hint = 'Run {0} to update.' -f (Get-ScriptHubUpdateCommand -Prerelease:($Settings['LatestIsPrerelease'] -eq $true))
         }
         return [pscustomobject]@{
             Version      = $latestVersion.Text

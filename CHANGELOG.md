@@ -35,6 +35,8 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 - Versions are now `X.Y.Z`, with `-beta1` and so on for pre-releases, instead of dates. Anyone on an alpha is
   offered the new versions, although `26.12.26.3` looks like a higher number.
+- The update notice shows `Update-PSResource` for a copy installed with `Install-PSResource`, and `Update-Module` for
+  one installed with `Install-Module`.
 - Launchers and the bootstrap with a blank `$HubVer` / `-HubVer` use the newest **stable** release. They only use a
   pre-release until there is a stable one. Copy the new template to get this in your own launcher.
 - **Run elevated** is off by default. It is preselected only for scripts that ask for admin
