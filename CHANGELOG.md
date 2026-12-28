@@ -29,6 +29,9 @@ Alpha/Beta/Stable is a maturity label, not part of the version.
 
 ### Changed
 
+- **Run elevated** is off by default. It is preselected only for scripts that ask for admin
+  (`#Requires -RunAsAdministrator`, `# scripthub: elevate=true` or `tags=admin`), or when `scripthub.json` has
+  `"elevate": true`.
 - The tree skips every dot-named file and folder (`.vscode`, `.github`, ...), not just `.git*`. A downloaded
   repo doesn't keep the Windows Hidden attribute, so these used to show up.
 - CI uses `actions/upload-artifact@v7` (Node 24).

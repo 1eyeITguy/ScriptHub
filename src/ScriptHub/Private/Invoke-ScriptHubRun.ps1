@@ -87,7 +87,7 @@ function Get-ScriptHubRunDefault {
 
     # Already elevated (or SYSTEM): the child inherits the token, so the checkbox is fixed on.
     $elevate = [bool]$Metadata.Elevate
-    if ($null -eq $Metadata.HeaderElevate -and $RepoElevate -is [bool] -and -not $Metadata.RequiresAdmin) { $elevate = $RepoElevate }
+    if ($null -eq $Metadata.HeaderElevate -and $RepoElevate -eq $true) { $elevate = $true }
     $locked = [bool]$Environment.IsElevated
     if ($locked) { $elevate = $true }
 

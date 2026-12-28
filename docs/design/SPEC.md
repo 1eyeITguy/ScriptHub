@@ -191,11 +191,11 @@ Releasing: see 17 (date-based versioning, changelog, README, and the PSGallery p
 
 ## 7. Run behavior
 
-- Run launches the script in a **new, visible, interactive PowerShell window**, elevated by default.
+- Run launches the script in a **new, visible, interactive PowerShell window**, elevated when the script asks for admin or the user ticks the box.
   - Start the child with a single, explicitly quoted argument string (see 3.1 on `-ArgumentList`): `Start-Process -FilePath <pwsh.exe|powershell.exe> -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -NoExit -File "<tempfile>"'` (omit `-Verb RunAs` when already elevated/SYSTEM).
   - Prefer `pwsh.exe` if found (`Get-Command pwsh`), else `powershell.exe`. Toggle in the Run bar: "Run in: PowerShell 7 / Windows PowerShell 5.1" (disable unavailable options; remember last choice). Some scripts need 5.1 (e.g., `#Requires -Version 5.1`, Windows-only modules); if the script has `#Requires -PSEdition Desktop`, preselect 5.1.
   - `-NoExit` so the tech can read the output; window title set to the script name.
-  - If the GUI is already elevated, skip `-Verb RunAs` (and avoid a second UAC prompt). Checkbox "Run elevated" (default on); if the user cancels UAC (`Win32Exception` 1223), show a non-fatal toast "Run cancelled".
+  - If the GUI is already elevated, skip `-Verb RunAs` (and avoid a second UAC prompt). Checkbox "Run elevated" (default off, on for scripts that ask for admin); if the user cancels UAC (`Win32Exception` 1223), show a non-fatal toast "Run cancelled".
 - Run always executes **what the user sees**: write the current buffer (original or edited) to `$env:TEMP\ScriptHub\run\<guid>\<original filename>` (UTF-8 with BOM for 5.1 compatibility) and run that file. Working directory = that temp folder; also set `$env:SCRIPTHUB_REPO_ROOT` so scripts can find sibling files if they need them.
 - Scripts that dot-source or reference sibling files (e.g., `supportFiles/`) should keep working: do **not** copy a lone file; run from the extracted tree for unmodified scripts, and only use the temp copy when edited.
 - **Confirmation dialog** before every run (themed, shows script name, ref/SHA, "Edited: Yes/No", elevated Y/N, with "Don't ask again for this session" checkbox).

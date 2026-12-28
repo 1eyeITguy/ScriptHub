@@ -33,7 +33,7 @@ function Get-ScriptHubScriptInfo {
         Tags                = [string[]]@()
         HeaderElevate       = $null      # $true / $false from "# scripthub: elevate=..."
         PreferredShell      = $null      # 'pwsh' / 'powershell' / $null
-        Elevate             = $true      # default for the "Run elevated" checkbox
+        Elevate             = $false     # default for the "Run elevated" checkbox
         Parameters          = [object[]]@()
         ParameterSets       = [string[]]@()
         DefaultParameterSet = $null
@@ -100,8 +100,9 @@ function Get-ScriptHubScriptInfo {
         elseif ($meta.RequiredEditions -contains 'Core' -and $meta.RequiredEditions -notcontains 'Desktop') { $meta.PreferredShell = 'pwsh' }
     }
 
-    # Elevation default: on, unless the header says elevate=false (and #Requires doesn't demand it).
-    if ($meta.HeaderElevate -eq $false -and -not $meta.RequiresAdmin) { $meta.Elevate = $false }
+    # Elevation default: off, unless the script asks for it. #Requires always wins; elevate=false beats tags=admin.
+    $meta.Elevate = ($meta.RequiresAdmin -or $meta.HeaderElevate -eq $true -or
+        ($null -eq $meta.HeaderElevate -and $tags.Contains('admin')))
 
     # Parameters
     if ($ast.ParamBlock) {

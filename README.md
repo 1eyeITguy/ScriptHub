@@ -140,7 +140,7 @@ Lets a repo owner set how ScriptHub presents the repo, so users only pass `-Owne
   "include": ["*.ps1", "*.md"],
   "exclude": ["**/draft/**"],
   "defaultShell": "pwsh",
-  "elevate": true,
+  "elevate": false,
   "confirmBeforeRun": true,
   "integrity": { "requirePinnedRef": false, "requireHashes": false }
 }
@@ -175,7 +175,9 @@ stays open, so you can read the output.
   itself runs in 5.1, the status bar also says whether PowerShell 7 is available. A shell the script can't run in
   (`#Requires -Version 7`, `#Requires -PSEdition Core` or `Desktop`) is disabled, and if PowerShell 7 is missing
   or older than the script requires, Run is disabled with the reason.
-- **Run elevated** (on by default) starts it with a UAC prompt. Cancelling the prompt just shows "Run cancelled".
+- **Run elevated** starts it with a UAC prompt. It is off by default, and preselected for scripts that ask for
+  admin (see [Badges](#badges-and-the--scripthub-header)) or when `scripthub.json` has `"elevate": true`.
+  Cancelling the prompt just shows "Run cancelled".
   When ScriptHub itself is elevated or running as SYSTEM, scripts inherit that and no UAC prompt appears.
 - A **confirmation dialog** shows the script, source, shell, elevation, SHA256 and the parameter values before
   every run. Tick "Don't ask again for this session" to skip it until you close ScriptHub.
@@ -241,7 +243,8 @@ Badges show on tree rows and in the header next to the script's `.SYNOPSIS`. The
 # scripthub: tags=reboot,apps; shell=pwsh; elevate=false
 ```
 
-`elevate=false` turns the "Run elevated" default off, unless the script has `#Requires -RunAsAdministrator`.
+`elevate=false` keeps "Run elevated" off even when `scripthub.json` turns it on, unless the script has
+`#Requires -RunAsAdministrator`.
 Unknown keys and values are ignored. `#Requires -Version 5.1` is treated as a minimum (PowerShell 7 satisfies
 it), so it doesn't mark a script as 5.1-only.
 
@@ -269,6 +272,7 @@ it), so it doesn't mark a script as 5.1-only.
 | "Run cancelled" | The UAC prompt was declined. Press **Run** again, or untick **Run elevated** if the script doesn't need admin |
 | PowerShell 7 is greyed out | It isn't installed (`winget install --id Microsoft.PowerShell`), or the script asks for Windows PowerShell |
 | **Run** is disabled | The reason shows in the Run bar, for example an empty required parameter or a missing shell |
+| "Access is denied" in the run window | The script may need admin. Tick **Run elevated**; add `#Requires -RunAsAdministrator` to the script to have it preselected |
 | An elevated script can't open a mapped drive | Elevated windows don't see your mapped drives. Use the UNC path (`\\server\share`) in the script |
 
 ScriptHub's window needs an STA thread and arranges that itself, so no `-STA` switch is needed.

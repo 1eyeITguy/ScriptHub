@@ -376,7 +376,7 @@
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
-                                <CheckBox x:Name="ChkElevated" Content="Run elevated" Margin="0,2,0,2" IsChecked="True"
+                                <CheckBox x:Name="ChkElevated" Content="Run elevated" Margin="0,2,0,2" IsChecked="False"
                                           AutomationProperties.Name="Run elevated"/>
                             </WrapPanel>
                             <TextBlock x:Name="TxtRunStatus" Margin="0,4,0,0" Visibility="Collapsed" TextTrimming="CharacterEllipsis"

@@ -11,7 +11,7 @@ Both files are optional. Put them at the root of your scripts repo.
   "include": ["*.ps1", "*.md"],
   "exclude": ["**/draft/**", "old-*"],
   "defaultShell": "pwsh",
-  "elevate": true,
+  "elevate": false,
   "confirmBeforeRun": true,
   "integrity": {
     "requirePinnedRef": false,
@@ -31,7 +31,7 @@ Both files are optional. Put them at the root of your scripts repo.
 | `include` | string[] | `*.ps1, *.md, *.sh, *.xml, *.json` | File name globs to show. `-Include` overrides it |
 | `exclude` | string[] | none | Globs matched against the path relative to the tree root, with `/` separators. `**/draft/**` hides every `draft` folder; `old-*` hides top-level items starting with `old-`; `Tools/*.ps1` hides the scripts in `Tools` and below (`*` also matches `/`) |
 | `defaultShell` | `pwsh` / `powershell` | PowerShell 7 when installed | Preselected shell for scripts that don't ask for one (a script's `#Requires` or `# scripthub: shell=` wins) |
-| `elevate` | bool | `true` | Preselected "Run elevated" for scripts that don't say (`#Requires -RunAsAdministrator` and `# scripthub: elevate=` win) |
+| `elevate` | bool | `false` | `true` preselects "Run elevated" for scripts that don't say. A script's own `#Requires -RunAsAdministrator`, `# scripthub: elevate=` or `tags=admin` wins |
 | `confirmBeforeRun` | bool | `true` | `false` skips the run confirmation. It still appears for a hash mismatch |
 | `integrity.requirePinnedRef` | bool | `false` | Run only when ScriptHub was started with `-Ref` set to a tag or full commit SHA. On a branch the tree is browsable but Run is disabled |
 | `integrity.requireHashes` | bool | `false` | Run only files listed in `scripthub.hashes.json`. Edited copies can't be run |

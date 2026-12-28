@@ -552,6 +552,10 @@ Describe 'Repo defaults for the Run bar' {
             $admin = Get-ScriptHubScriptInfo -Text "#Requires -RunAsAdministrator`nparam()"
             (Get-ScriptHubRunDefault -Metadata $admin -Environment $environment -RepoElevate $false).Elevate | Should -BeTrue
 
+            (Get-ScriptHubRunDefault -Metadata $plain -Environment $environment -RepoElevate $true).Elevate | Should -BeTrue
+            $off = Get-ScriptHubScriptInfo -Text "# scripthub: elevate=false`nparam()"
+            (Get-ScriptHubRunDefault -Metadata $off -Environment $environment -RepoElevate $true).Elevate | Should -BeFalse
+
             $noPwsh = [pscustomobject]@{ PwshPath = ''; IsElevated = $false; IsSystem = $false }
             $d = Get-ScriptHubRunDefault -Metadata $plain -Environment $noPwsh -RepoShell 'pwsh'
             $d.Shell | Should -Be 'powershell'

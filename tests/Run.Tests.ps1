@@ -123,8 +123,14 @@ Describe 'Get-ScriptHubScriptInfo: scripthub header' {
         $info.Synopsis | Should -Be 'Does x.'
     }
 
-    It 'turns the elevation default off with elevate=false' {
-        (Get-Info -Text "# scripthub: elevate=false`n'x'").Elevate | Should -BeFalse
+    It 'leaves elevation off unless the script asks for it: <Text>' -ForEach @(
+        @{ Text = "'x'"; Expected = $false }
+        @{ Text = "# scripthub: elevate=false`n'x'"; Expected = $false }
+        @{ Text = "# scripthub: elevate=true`n'x'"; Expected = $true }
+        @{ Text = "# scripthub: tags=admin`n'x'"; Expected = $true }
+        @{ Text = "# scripthub: tags=admin; elevate=false`n'x'"; Expected = $false }
+    ) {
+        (Get-Info -Text $Text).Elevate | Should -Be $Expected
     }
 
     It 'keeps elevation on when #Requires -RunAsAdministrator says so, whatever the header says' {
@@ -143,7 +149,7 @@ Describe 'Get-ScriptHubScriptInfo: scripthub header' {
         $info = Get-Info -Text "# scripthub: colour=blue; shell=bash; elevate=maybe; junk`n'x'"
         $info.PreferredShell | Should -BeNullOrEmpty
         $info.HeaderElevate | Should -BeNullOrEmpty
-        $info.Elevate | Should -BeTrue
+        $info.Elevate | Should -BeFalse
     }
 
     It 'adds Read-only and Reboot (from .NOTES)' {
@@ -291,8 +297,8 @@ Describe 'Get-ScriptHubRunDefault' {
     }
 
     It 'follows the script for elevation' {
-        (Get-Default -Text "# scripthub: elevate=false`n'x'" -Environment (New-FakeEnvironment)).Elevate | Should -BeFalse
-        (Get-Default -Text "'x'" -Environment (New-FakeEnvironment)).Elevate | Should -BeTrue
+        (Get-Default -Text "'x'" -Environment (New-FakeEnvironment)).Elevate | Should -BeFalse
+        (Get-Default -Text "#Requires -RunAsAdministrator`n'x'" -Environment (New-FakeEnvironment)).Elevate | Should -BeTrue
     }
 
     It 'locks elevation on when ScriptHub is already elevated (or SYSTEM)' {
