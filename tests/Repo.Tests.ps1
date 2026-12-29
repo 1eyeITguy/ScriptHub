@@ -135,6 +135,36 @@ Describe 'Launchers' {
         $latest | Should -BeNullOrEmpty
     }
 
+    It '<Name> unloads ScriptHub and removes its temp folder when the window closes' -ForEach @(
+        @{ Name = 'launcher\launcher.ps1'; Arguments = '' }
+        @{ Name = 'bootstrap.ps1'; Arguments = '-Owner contoso -Repo it-scripts -HubVer v1.0.0' }
+    ) {
+        # In a new process with its own TEMP, and a small stand-in module instead of the download.
+        $work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $temp = Join-Path $work 'temp'
+        $source = Join-Path $work 'zip\ScriptHub-1.0.0\src\ScriptHub'
+        $null = New-Item -ItemType Directory -Path $temp, $source
+        [System.IO.File]::WriteAllText((Join-Path $source 'ScriptHub.psd1'), "@{ RootModule = 'ScriptHub.psm1'; ModuleVersion = '1.0.0'; FunctionsToExport = 'Start-ScriptHub' }")
+        [System.IO.File]::WriteAllText((Join-Path $source 'ScriptHub.psm1'), 'function Start-ScriptHub { param($Owner, $Repo) "STARTED $Owner/$Repo" }')
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $work 'zip'), (Join-Path $work 'hub.zip'))
+        $test = @"
+`$env:TEMP = '$temp'; `$env:TMP = '$temp'; `$env:LOCALAPPDATA = '$temp'
+function Invoke-RestMethod { [pscustomobject]@{ tag_name = 'v1.0.0'; prerelease = `$false; draft = `$false } }
+function Invoke-WebRequest { param([switch]`$UseBasicParsing, `$Uri, `$OutFile, `$UserAgent) Copy-Item -LiteralPath '$work\hub.zip' -Destination `$OutFile }
+& '$(Join-Path $repoRoot $Name)' $Arguments
+'LOADED ' + @(Get-Module ScriptHub).Count
+'LEFT ' + @(Get-ChildItem -LiteralPath '$temp' -Filter 'shub-*').Count
+"@
+        $file = Join-Path $work 'test.ps1'
+        [System.IO.File]::WriteAllText($file, $test)
+        $shell = (Get-Process -Id $PID).Path
+        $output = (& $shell -NoProfile -ExecutionPolicy Bypass -File $file 2>&1 | Out-String)
+        $output | Should -Match 'STARTED \S+/\S+'
+        $output | Should -Match 'LOADED 0'
+        $output | Should -Match 'LEFT 0'
+    }
+
     It 'the launcher sets $HubVer to a release tag, main, or blank' {
         $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'launcher\launcher.ps1'))
         $text | Should -Match "(?m)^\s*\`$HubVer\s*=\s*'(v\d+\.\d+\.\d+(-(alpha|beta|rc)\d)?|main|)'"

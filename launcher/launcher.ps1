@@ -120,5 +120,9 @@
         else { Write-Problem 'This ScriptHub version cannot clear the downloaded scripts on exit.' }
     }
     try { Start-ScriptHub @arguments }
-    finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+    finally {
+        # Unload it too, or a later Start-ScriptHub in this window uses this copy instead of an installed one.
+        Remove-Module ScriptHub -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }

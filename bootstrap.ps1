@@ -77,6 +77,8 @@ try {
     Start-ScriptHub @arguments
 }
 finally {
+    # Unload it too: its files are deleted here, so a later Start-ScriptHub in this window would fail.
+    Remove-Module ScriptHub -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

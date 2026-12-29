@@ -6,6 +6,12 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+### Fixed
+
+- After running the bootstrap or a launcher, `Start-ScriptHub` in the same PowerShell window failed with "Could not
+  find a part of the path ... Loading.xaml", or used the launcher's copy instead of the installed module. Both now
+  unload ScriptHub when it closes. Copy the new template to get this in your own launcher.
+
 ## [1.0.0-beta1] - 2026-12-29
 
 ### Added
