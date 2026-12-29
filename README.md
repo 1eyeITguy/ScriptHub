@@ -1,6 +1,7 @@
 # ScriptHub
 
-![Status: Alpha](https://img.shields.io/badge/status-alpha-orange)
+![Status: Beta](https://img.shields.io/badge/status-beta-blue)
+[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/ScriptHub?include_prereleases&label=PowerShell%20Gallery)](https://www.powershellgallery.com/packages/ScriptHub)
 [![CI](https://github.com/1eyeITguy/ScriptHub/actions/workflows/ci.yml/badge.svg)](https://github.com/1eyeITguy/ScriptHub/actions/workflows/ci.yml)
 ![PowerShell 5.1 | 7](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-blue)
 
@@ -13,8 +14,8 @@ because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
 ![ScriptHub: the script tree on the left, a script with syntax highlighting, its parameter form and the Run bar](docs/images/scripthub.png)
 
-> **Alpha.** Expect rough edges and changes. The `main` branch is ahead of the newest release: see
-> [Unreleased](CHANGELOG.md#unreleased) for what isn't in a release yet.
+> **Beta.** Ready to try, but some things may still change before 1.0.0. The `main` branch can be ahead of the
+> newest release: see [Unreleased](CHANGELOG.md#unreleased) for what isn't in a release yet.
 
 ## Requirements
 
