@@ -89,7 +89,7 @@ jobs:
       - name: Check scripthub.hashes.json
         shell: pwsh
         run: |
-          $tag = 'v26.12.26.3'   # a ScriptHub release
+          $tag = 'v1.0.0-beta1'   # a ScriptHub release
           Invoke-WebRequest "https://github.com/1eyeITguy/ScriptHub/archive/refs/tags/$tag.zip" -OutFile "$env:RUNNER_TEMP/scripthub.zip"
           Expand-Archive "$env:RUNNER_TEMP/scripthub.zip" "$env:RUNNER_TEMP/scripthub"
           Import-Module (Get-ChildItem "$env:RUNNER_TEMP/scripthub" -Recurse -Filter ScriptHub.psd1).FullName

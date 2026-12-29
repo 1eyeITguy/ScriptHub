@@ -43,9 +43,9 @@ Do these after publishing, once in PowerShell 7 and once in Windows PowerShell 5
 
 ## OOBE only
 
-- [ ] Launch with no network: a clear message, nothing crashes. Join Wi-Fi, run the line again: it works
-- [ ] Runs as `defaultuser0`; settings go to `%TEMP%\ScriptHub` if the profile isn't writable
-- [ ] The Windows PowerShell 5.1 option is preselected and the PowerShell 7 option is disabled
+- [x] Launch with no network: a clear message, nothing crashes. Join Wi-Fi, run the line again: it works
+- [x] Runs as `defaultuser0`; settings go to `%TEMP%\ScriptHub` if the profile isn't writable
+- [x] The Windows PowerShell 5.1 option is preselected and the PowerShell 7 option is disabled
 
 ## Once
 

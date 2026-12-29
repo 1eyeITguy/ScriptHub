@@ -6,6 +6,8 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+## [1.0.0-beta1] - 2026-12-29
+
 ### Added
 
 - Find in file (`Ctrl+F`): every match highlighted, `Enter` / `F3` to step through, match case, whole word and
@@ -171,7 +173,8 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
   - Pester tests (run under both 5.1 and 7), PSScriptAnalyzer settings with 5.1 compatibility rules, and CI workflow.
   - `build/New-ScriptHubVersion.ps1` for date-based versions.
 
-[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.3...HEAD
+[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta1...HEAD
+[1.0.0-beta1]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.3...v1.0.0-beta1
 [26.12.26.3]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.2...v26.12.26.3
 [26.12.26.2]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.1...v26.12.26.2
 [26.12.26.1]: https://github.com/1eyeITguy/ScriptHub/releases/tag/v26.12.26.1

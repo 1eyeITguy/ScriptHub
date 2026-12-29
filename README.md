@@ -59,7 +59,7 @@ Start-ScriptHub -LocalPath \\fileserver\it\scripts
 
 ### From the PowerShell Gallery
 
-Available from version 1.0.0-beta1 on (not published yet). In PowerShell 7:
+Available from version 1.0.0-beta1 on. In PowerShell 7:
 
 ```powershell
 Install-PSResource ScriptHub -Prerelease      # leave out -Prerelease once 1.0.0 is out

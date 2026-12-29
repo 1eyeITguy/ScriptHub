@@ -2,7 +2,7 @@
     RootModule           = 'ScriptHub.psm1'
 
     # Set by build/New-ScriptHubVersion.ps1, like Prerelease below. 0.0.0 means an unreleased development build.
-    ModuleVersion        = '26.12.26.3'
+    ModuleVersion        = '1.0.0'
 
     GUID                 = '37d8b268-b826-4679-9437-3688cdb0d4a8'
     Author               = 'Matthew Miles'
@@ -19,7 +19,8 @@
 
     PrivateData          = @{
         PSData = @{
-            Tags         = @('Alpha', 'WPF', 'GUI', 'Scripts', 'GitHub', 'Windows', 'PSEdition_Desktop', 'PSEdition_Core')
+            Prerelease   = 'beta1'
+            Tags         = @('WPF', 'GUI', 'Scripts', 'GitHub', 'Windows', 'PSEdition_Desktop', 'PSEdition_Core')
             LicenseUri   = 'https://github.com/1eyeITguy/ScriptHub/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/1eyeITguy/ScriptHub'
             ReleaseNotes = 'https://github.com/1eyeITguy/ScriptHub/blob/main/CHANGELOG.md'
