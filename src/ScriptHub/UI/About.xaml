@@ -29,14 +29,14 @@
         </Border>
 
         <StackPanel Margin="24,22,24,18">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
                 <TextBlock Text="&#xE943;" FontFamily="{DynamicResource Font.Icons}" FontSize="30" VerticalAlignment="Center"
                            Foreground="{DynamicResource Brush.Accent}" Margin="0,0,14,0"/>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="ScriptHub" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextStrong}"/>
-                    <TextBlock x:Name="TxtAboutVersion" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,1,0,0"/>
+                    <TextBlock x:Name="TxtAboutVersion" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,1,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
-            </StackPanel>
+            </DockPanel>
 
             <TextBlock x:Name="TxtAboutDescription" TextWrapping="Wrap" Margin="0,16,0,16"/>
 

@@ -98,3 +98,26 @@ Describe 'Run UI (WPF)' {
         $result.IsRaw | Should -BeTrue
     }
 }
+
+Describe 'Long text in the small windows' {
+    It '<Name> keeps inside <File>' -ForEach @(
+        @{ File = 'About.xaml'; Name = 'TxtAboutVersion' }
+        @{ File = 'ConfirmRun.xaml'; Name = 'TxtConfirmTitle' }
+        @{ File = 'Loading.xaml'; Name = 'TxtLoadingTitle' }
+    ) {
+        InModuleScope ScriptHub -Parameters @{ File = $File; Name = $Name } {
+            param($File, $Name)
+            $window = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot ('UI\' + $File))
+            $block = $window.FindName($Name)
+            $block.Text = 'Latest code from main, commit cff254a (not a release; newer than 1.0.0-beta1) ' * 3
+            $content = $window.Content
+            $size = New-Object System.Windows.Size -ArgumentList 460, 1000
+            $content.Measure($size)
+            $content.Arrange((New-Object System.Windows.Rect -ArgumentList $size))
+            $right = $block.TranslatePoint((New-Object System.Windows.Point -ArgumentList $block.ActualWidth, 0), $content).X
+            $block.ActualWidth | Should -BeGreaterThan 100
+            $right | Should -BeLessOrEqual 460
+            if ($Name -eq 'TxtAboutVersion') { $block.ActualHeight | Should -BeGreaterThan 30 }   # wrapped, not trimmed
+        }
+    }
+}

@@ -12,12 +12,12 @@
         Foreground="{DynamicResource Brush.Text}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
     <StackPanel Margin="24,20,24,20">
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+        <DockPanel Margin="0,0,0,12">
             <TextBlock Text="&#xE943;" FontFamily="{DynamicResource Font.Icons}" FontSize="18" VerticalAlignment="Center"
                        Foreground="{DynamicResource Brush.Accent}" Margin="0,0,10,0"/>
             <TextBlock x:Name="TxtLoadingTitle" Text="ScriptHub" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
                        Foreground="{DynamicResource Brush.TextStrong}" TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
+        </DockPanel>
         <TextBlock x:Name="TxtLoadingStage" Text="Connecting to GitHub..." Foreground="{DynamicResource Brush.TextMuted}"
                    TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
         <!-- Error state (first download failed and there is no cached copy) -->
