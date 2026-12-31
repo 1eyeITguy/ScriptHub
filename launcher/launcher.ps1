@@ -1,4 +1,4 @@
-# ScriptHub launcher template - launcher version 1.0.0-beta1
+# ScriptHub launcher template - launcher version 1.0.0-beta2
 #
 # Copy this file into your own repo, fill in the values below, and point a short URL at the raw file:
 #     iex (irm https://scripts.example.com)
