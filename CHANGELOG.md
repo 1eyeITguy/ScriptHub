@@ -6,6 +6,11 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+### Added
+
+- About: a **Check for updates** button. It asks GitHub right away instead of once per 24 hours, also shows a version you
+  skipped, and says so when GitHub can't be reached.
+
 ## [1.0.0-beta3] - 2026-12-31
 
 ### Added

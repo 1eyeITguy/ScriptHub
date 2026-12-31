@@ -53,6 +53,10 @@ function Show-ScriptHubWindow {
         UpdateJob   = $null      # Background.ps1
         UpdateTimer = $null
         UpdateSettings = $null
+        AboutJob    = $null      # About.ps1: Check for updates
+        AboutTimer  = $null
+        AboutDialog = $null
+        AboutSettings = $null
     }
     $names = @(
         'BtnTheme', 'TxtThemeGlyph', 'TxtSource', 'BtnRefresh', 'ColTree', 'TxtTreeHeader', 'TreeFiles', 'TxtTreeEmpty',

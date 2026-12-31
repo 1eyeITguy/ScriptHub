@@ -102,6 +102,7 @@ Describe 'Run UI (WPF)' {
 Describe 'Long text in the small windows' {
     It '<Name> keeps inside <File>' -ForEach @(
         @{ File = 'About.xaml'; Name = 'TxtAboutVersion' }
+        @{ File = 'About.xaml'; Name = 'TxtAboutUpdate' }
         @{ File = 'ConfirmRun.xaml'; Name = 'TxtConfirmTitle' }
         @{ File = 'Loading.xaml'; Name = 'TxtLoadingTitle' }
     ) {
@@ -109,6 +110,7 @@ Describe 'Long text in the small windows' {
             param($File, $Name)
             $window = Import-ScriptHubXaml -Path (Join-Path $script:ModuleRoot ('UI\' + $File))
             $block = $window.FindName($Name)
+            $block.Visibility = [System.Windows.Visibility]::Visible
             $block.Text = 'Latest code from main, commit cff254a (not a release; newer than 1.0.0-beta1) ' * 3
             $content = $window.Content
             $size = New-Object System.Windows.Size -ArgumentList 460, 1000

@@ -707,6 +707,18 @@ Describe 'Update notice' {
         Should -Invoke -ModuleName ScriptHub Save-ScriptHubDownload -Times 1 -Exactly
     }
 
+    It '-Force asks now, offers a skipped version, and reports a failure' {
+        InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
+            param($J)
+            $recent = { @{ LastUpdateCheck = [datetime]::UtcNow.ToString('o'); LatestVersion = '1.0.0'; SkippedVersion = '1.0.1' } }
+            Mock Save-ScriptHubDownload { $J }
+            Get-ScriptHubUpdateInfo -Settings (& $recent) -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery' | Should -BeNullOrEmpty
+            (Get-ScriptHubUpdateInfo -Settings (& $recent) -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery' -Force).Version | Should -Be '1.0.1'
+            Mock Save-ScriptHubDownload { throw 'offline' }
+            { Get-ScriptHubUpdateInfo -Settings (& $recent) -CurrentVersion '1.0.0' -Maturity 'Stable' -Force } | Should -Throw '*offline*'
+        }
+    }
+
     It 'honors -NoUpdateCheck and SCRIPTHUB_NO_UPDATE_CHECK' {
         InModuleScope ScriptHub {
             Test-ScriptHubUpdateCheckDisabled -NoUpdateCheck | Should -BeTrue

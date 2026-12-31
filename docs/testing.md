@@ -39,8 +39,9 @@ Do these after publishing, once in PowerShell 7 and once in Windows PowerShell 5
 - [ ] The toolbar and About show the right version, e.g. `1.0.0-beta1`
 - [ ] 5.1 with the default Restricted policy: the README's `Set-ExecutionPolicy` line is enough to make it load
 - [ ] Without the pre-release switch, a Beta isn't found or installed
-- [ ] From the second release on: the older version shows the update notice (at most one check per 24 hours). **Update...**
-      copies the commands; closing ScriptHub and pasting them updates it and opens the same scripts again
+- [ ] From the second release on: the older version shows the update notice (at most one check per 24 hours; About >
+      Check for updates asks now). **Update...** copies the commands; closing ScriptHub and pasting them updates it and
+      opens the same scripts again
 - [ ] With an older X.Y.Z installed too: "Also remove older versions" removes it, and only after the update worked
 
 ## OOBE only

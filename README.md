@@ -73,7 +73,9 @@ use. In 5.1, `-AllowPrerelease` needs a newer PowerShellGet first: `Install-Modu
 
 When a newer version is out, ScriptHub shows a notice. Its **Update...** button copies the commands that update
 ScriptHub, optionally remove older versions, and open it again with the same scripts. Stable versions are only offered
-stable updates; a Beta is offered newer Betas and the stable release. ScriptHub never installs anything itself.
+stable updates; a Beta is offered newer Betas and the stable release. ScriptHub looks
+for a new version once per 24 hours; **Check for updates** in About (`F1`) looks right away. It never installs
+anything itself.
 
 **Windows PowerShell 5.1 blocks all modules like this one by default** ("running scripts is disabled on this system").
 Allow them for your account with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or for one session with

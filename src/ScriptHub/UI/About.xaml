@@ -23,6 +23,7 @@
                         <TextBlock Text="Copy details" Margin="7,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="BtnAboutUpdate" DockPanel.Dock="Left" Content="Check for updates" MinWidth="124" Height="30" Margin="8,0,0,0"/>
                 <Button x:Name="BtnAboutClose" DockPanel.Dock="Right" Content="Close" MinWidth="84" Height="30"
                         IsCancel="True" IsDefault="True" AutomationProperties.Name="Close"/>
             </DockPanel>
@@ -47,6 +48,8 @@
                 </Grid.ColumnDefinitions>
             </Grid>
 
+            <TextBlock x:Name="TxtAboutUpdate" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,14,0,0"
+                       Foreground="{DynamicResource Brush.TextStrong}" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock x:Name="TxtAboutCopyright" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12" Margin="0,16,0,0"
                        TextWrapping="Wrap"/>
         </StackPanel>

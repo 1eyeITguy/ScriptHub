@@ -72,6 +72,7 @@ function Get-ScriptHubInstallKind {
 function Get-ScriptHubUpdateInfo {
     # Returns @{ Version; Url; IsPrerelease; Current; CanUpdate; Hint } when a newer release should be offered, else $null.
     # Asks GitHub at most once per 24 hours (results are kept in Settings); never throws.
+    # -Force (About > Check for updates) asks now, ignores "Skip this version", and throws when GitHub can't be reached.
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -97,7 +98,7 @@ function Get-ScriptHubUpdateInfo {
             $json = $ReleasesJson
             if (-not $json) {
                 $repo = $script:ModuleInfo.ProjectUri -replace '^https://github\.com/', ''
-                $json = Save-ScriptHubDownload -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $repo) -Accept 'application/vnd.github+json' -TimeoutSec 3
+                $json = Save-ScriptHubDownload -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $repo) -Accept 'application/vnd.github+json' -TimeoutSec $(if ($Force) { 10 } else { 3 })
             }
             $releases = @(ConvertFrom-Json -InputObject $json)
             if ($releases.Count -eq 1 -and $releases[0] -is [array]) { $releases = @($releases[0]) }
@@ -116,7 +117,7 @@ function Get-ScriptHubUpdateInfo {
 
         $latestVersion = ConvertTo-ScriptHubReleaseVersion -Tag ([string]$Settings['LatestVersion'])
         if ($null -eq $latestVersion -or $latestVersion.Key -le $currentKey) { return $null }
-        if ([string]$Settings['SkippedVersion'] -eq $latestVersion.Text) { return $null }
+        if (-not $Force -and [string]$Settings['SkippedVersion'] -eq $latestVersion.Text) { return $null }
         if ($Settings['LatestIsPrerelease'] -eq $true -and $Maturity -eq 'Stable') { return $null }
 
         if (-not $InstallKind) { $InstallKind = Get-ScriptHubInstallKind }
@@ -133,6 +134,7 @@ function Get-ScriptHubUpdateInfo {
         }
     }
     catch {
+        if ($Force) { throw }
         Write-Verbose "Update check failed (ignored): $($_.Exception.Message)"
         return $null
     }
