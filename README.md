@@ -1,7 +1,6 @@
 # ScriptHub
 
-![Status: Beta](https://img.shields.io/badge/status-beta-blue)
-[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/ScriptHub?include_prereleases&label=PowerShell%20Gallery)](https://www.powershellgallery.com/packages/ScriptHub)
+[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/ScriptHub?label=PowerShell%20Gallery)](https://www.powershellgallery.com/packages/ScriptHub)
 [![CI](https://github.com/1eyeITguy/ScriptHub/actions/workflows/ci.yml/badge.svg)](https://github.com/1eyeITguy/ScriptHub/actions/workflows/ci.yml)
 ![PowerShell 5.1 | 7](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-blue)
 
@@ -13,9 +12,6 @@ It runs on **Windows PowerShell 5.1 and PowerShell 7 with the same features**. S
 because OOBE (Shift+F10 during Windows setup) only has 5.1.
 
 ![ScriptHub: the script tree on the left, a script with syntax highlighting, its parameter form and the Run bar](docs/images/scripthub.png)
-
-> **Beta.** Ready to try, but some things may still change before 1.0.0. The `main` branch can be ahead of the
-> newest release: see [Unreleased](CHANGELOG.md#unreleased) for what isn't in a release yet.
 
 ## Requirements
 
@@ -31,9 +27,8 @@ Nothing to install. In PowerShell 7 or Windows PowerShell 5.1, with your own `-O
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts
 ```
 
-This downloads the newest stable ScriptHub [release](https://github.com/1eyeITguy/ScriptHub/releases) (the newest
-pre-release until there is a stable one) to a temporary folder and opens your repo. Add `-HubVer main` for the latest
-code instead.
+This downloads the newest stable ScriptHub [release](https://github.com/1eyeITguy/ScriptHub/releases) to a
+temporary folder and opens your repo.
 
 No scripts repo yet? Try the samples in this one: `-Owner 1eyeITguy -Repo ScriptHub -Path tests/fixtures/sample-scripts`.
 `Tools/Show-Parameters.ps1` is safe to run; the scripts in `Install` really install software.
@@ -41,7 +36,32 @@ No scripts repo yet? Try the samples in this one: `-Owner 1eyeITguy -Repo Script
 **For your team**, make a one-line launcher such as `iex (irm https://scripts.example.com)`. It also works in Windows
 OOBE (Shift+F10), and offline after the first launch: see [docs/launchers.md](docs/launchers.md).
 
+### Install from the PowerShell Gallery
+
+```powershell
+Install-Module ScriptHub -Scope CurrentUser
+Start-ScriptHub -Owner contoso -Repo it-scripts
+```
+
+This is the same in PowerShell 7 and Windows PowerShell 5.1, but each has its own modules: install it in the one you
+use. Answer **Y** if PowerShell asks to install the NuGet provider or to trust the PowerShell Gallery.
+
+**Windows PowerShell 5.1 blocks all modules like this one by default** ("running scripts is disabled on this system").
+Allow them for your account with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or for one session with
+`Set-ExecutionPolicy -Scope Process Bypass`. PowerShell 7 and launchers don't need this.
+
+### Update
+
+ScriptHub looks for a new version once per 24 hours and shows a notice. **Check for updates** in About (`F1`) looks
+right away. **Update...** copies the commands that update ScriptHub, optionally remove older versions, and open it
+again with the same scripts: close ScriptHub, paste them into the same PowerShell window and press Enter. ScriptHub
+never installs anything itself.
+
+To update by hand, run `Update-Module ScriptHub`.
+
 ### From a clone
+
+The `main` branch can be ahead of the newest release: see [Unreleased](CHANGELOG.md#unreleased).
 
 ```powershell
 git clone https://github.com/1eyeITguy/ScriptHub.git
@@ -57,29 +77,6 @@ Start-ScriptHub -Owner contoso -Repo it-scripts/scripts         # same as -Path 
 Start-ScriptHub -LocalPath .\tests\fixtures\sample-scripts
 Start-ScriptHub -LocalPath \\fileserver\it\scripts
 ```
-
-### From the PowerShell Gallery
-
-Available from version 1.0.0-beta1 on:
-
-```powershell
-Install-Module ScriptHub -Scope CurrentUser -AllowPrerelease      # leave out -AllowPrerelease once 1.0.0 is out
-Start-ScriptHub -Owner contoso -Repo it-scripts
-```
-
-This is the same in PowerShell 7 and Windows PowerShell 5.1, but each has its own modules: install it in the one you
-use. In 5.1, `-AllowPrerelease` needs a newer PowerShellGet first: `Install-Module PowerShellGet -Scope CurrentUser
--Force`, then open a new window.
-
-When a newer version is out, ScriptHub shows a notice. Its **Update...** button copies the commands that update
-ScriptHub, optionally remove older versions, and open it again with the same scripts. Stable versions are only offered
-stable updates; a Beta is offered newer Betas and the stable release. ScriptHub looks
-for a new version once per 24 hours; **Check for updates** in About (`F1`) looks right away. It never installs
-anything itself.
-
-**Windows PowerShell 5.1 blocks all modules like this one by default** ("running scripts is disabled on this system").
-Allow them for your account with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or for one session with
-`Set-ExecutionPolicy -Scope Process Bypass`. PowerShell 7 and launchers don't need this.
 
 ## Parameters
 

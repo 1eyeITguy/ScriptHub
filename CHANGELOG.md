@@ -6,6 +6,13 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+The first stable release. The app is the same as 1.0.0-beta4. From here on, existing launchers, `scripthub.json` files
+and parameters keep working until 2.0.0.
+
+### Changed
+
+- README and docs: written for the stable release, with `Install-Module ScriptHub` as the way to install it.
+
 ## [1.0.0-beta4] - 2026-12-31
 
 ### Added

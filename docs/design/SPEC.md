@@ -1,5 +1,9 @@
 # Spec: ScriptHub, a modern WPF script browser for GitHub repos (inspired by OSDCloudScriptsGUI)
 
+> **This is the original design, kept for background.** It still describes the date-based versions and the Alpha and Beta
+> phases. Where it differs from the app, the [README](../../README.md), [CONTRIBUTING.md](../../CONTRIBUTING.md) and
+> [CHANGELOG.md](../../CHANGELOG.md) are right.
+
 Name: **ScriptHub** (decided). Module `ScriptHub`, command `Start-ScriptHub`. It is a personal community project in its own GitHub repo (the new root for the project), with its own entry point `iex (irm scripts.learningittogether.com)`. Anyone can use it by pointing it at their own scripts repo, either with a one-line launcher or by installing the module. Versions are date-based (`YY.M.D.N`, e.g. `26.12.24.1`, see 17.1). It is built as an alpha/beta and published to the PowerShell Gallery once declared stable (see 17).
 
 ## 1. Goal
@@ -366,7 +370,7 @@ Every phase ends with: it launches against `-LocalPath` (or GitHub once phase 4 
 5. **Polish** (Beta): tree search + Find in file, Favorites/Recent, edit/revert, light theme + toggle, settings persistence, DWM dark title bar, keyboard shortcuts, VS Code/GitHub links.
 6. **Hardening** (Beta): full manual test pass on Win10, Win11, PowerShell 5.1 and 7, and an OOBE VM (Shift+F10 console, no network then Wi-Fi, Restricted policy, SYSTEM and defaultuser0); fix issues; docs complete; try the launcher template against a second, unrelated scripts repo.
 7. **Stable**: add `publish.yml`, publish to PSGallery, announce.
-8. **Update from the window** (after 1.0.0, planned for 1.1.0): an Update button for Gallery installs, then cleanup of older versions. Design in 16.7.
+8. **Update from the window**: the Update window (copies the commands) is in 1.0.0. Running them from ScriptHub itself is still open; design in 16.7.
 
 ## 15. Open questions to settle early
 
