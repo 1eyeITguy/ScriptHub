@@ -6,6 +6,15 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-31
+
+The first stable release. The app is the same as 1.0.0-beta4. From here on, existing launchers, `scripthub.json` files
+and parameters keep working until 2.0.0.
+
+### Changed
+
+- README and docs: written for the stable release, with `Install-Module ScriptHub` as the way to install it.
+
 ## [1.0.0-beta4] - 2026-12-31
 
 ### Added
@@ -212,7 +221,8 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
   - Pester tests (run under both 5.1 and 7), PSScriptAnalyzer settings with 5.1 compatibility rules, and CI workflow.
   - `build/New-ScriptHubVersion.ps1` for date-based versions.
 
-[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta4...HEAD
+[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta4...v1.0.0
 [1.0.0-beta4]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta3...v1.0.0-beta4
 [1.0.0-beta3]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta2...v1.0.0-beta3
 [1.0.0-beta2]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta1...v1.0.0-beta2

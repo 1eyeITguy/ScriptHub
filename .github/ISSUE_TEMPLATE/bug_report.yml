@@ -45,6 +45,7 @@ body:
       label: How did you start it?
       options:
         - A launcher (iex (irm ...))
+        - Installed from the PowerShell Gallery (Install-Module)
         - bootstrap.ps1
         - A clone or a downloaded copy (Import-Module)
         - Other (say how above)

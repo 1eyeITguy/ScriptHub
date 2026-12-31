@@ -56,7 +56,7 @@ iex (irm https://scripts.example.com)
 ## 3. Pin versions, roll out updates
 
 - **`$HubVer`** picks the ScriptHub version:
-  - `''` (the template's default): the newest stable release (the newest pre-release until there is a stable one).
+  - `''` (the template's default): the newest stable release.
     Every new release reaches every machine the next time it starts, untested. It also makes one extra GitHub API
     call per launch (60 per hour per public IP without a token); if that call fails, the copy saved on that
     machine is used.
@@ -89,8 +89,8 @@ The generic bootstrap in this repo takes parameters, so you can run any repo ad 
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/1eyeITguy/ScriptHub/main/bootstrap.ps1))) -Owner contoso -Repo it-scripts
 ```
 
-Add `-HubVer v1.0.0` to pick a release (default: the newest stable one; `-HubVer main` for the latest code), and any `Start-ScriptHub` parameter
-(`-Path`, `-Ref`, `-Theme`, ...). Plain `iex (irm ...)` can't pass parameters; the scriptblock form can.
+Add `-HubVer v1.0.0` to pick a release (default: the newest stable one; `-HubVer main` for the latest code), and any
+`Start-ScriptHub` parameter (`-Path`, `-Ref`, `-Theme`, ...). Plain `iex (irm ...)` can't pass parameters; the scriptblock form can.
 
 ## Private repos
 
