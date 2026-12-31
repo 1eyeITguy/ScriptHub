@@ -6,6 +6,21 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+### Added
+
+- The update notice has an **Update...** button. It opens a small window that copies the commands to update ScriptHub,
+  optionally remove older versions, and open the same scripts again. ScriptHub still installs nothing itself.
+
+### Changed
+
+- The README and the update commands only use `Install-Module` and `Update-Module`, in PowerShell 7 too. A copy from
+  `Install-PSResource` is updated with `Install-Module`.
+
+### Fixed
+
+- The update notice showed `Update-PSResource ScriptHub -Prerelease`, which does not update one Beta to the next:
+  it says 1.0.0 is already up to date. The commands now name the exact version.
+
 ## [1.0.0-beta2] - 2026-12-31
 
 ### Fixed

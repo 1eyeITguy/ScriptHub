@@ -106,7 +106,7 @@ Notes: the launcher must follow all rules in 3.1 (5.1-compatible syntax, `-UseBa
 **Community / PowerShell Gallery** (once declared stable; see 17.1):
 
 ```powershell
-Install-Module ScriptHub -Scope CurrentUser          # PS 7.4+ also: Install-PSResource ScriptHub
+Install-Module ScriptHub -Scope CurrentUser
 Start-ScriptHub -Owner contoso -Repo it-scripts -Path scripts
 ```
 Variants: omit `-Path` if scripts are at the repo root; add `-Ref v2.1` to pin to a tag/SHA; add `-Token` for private repos; `Start-ScriptHub -LocalPath C:\MyScripts` to browse a local folder; with a `scripthub.json` in the repo, `-Owner/-Repo` alone is enough. One-off without a permanent install: `Save-Module ScriptHub -Path $env:TEMP; Import-Module $env:TEMP\ScriptHub; Start-ScriptHub ...` (needs the NuGet provider, so not for OOBE).
@@ -422,13 +422,16 @@ If the script has a top-level `param()` block, show a compact form above the Run
 ### 16.5 Update notice
 - On launch, in the background (3 s timeout, never delays or blocks startup), call `GET https://api.github.com/repos/<you>/ScriptHub/releases` and compare the newest release tag (`v26.12.24.2`) with the running module version using `[version]` comparison (date-based versions sort naturally). Releases flagged as GitHub pre-releases (Alpha/Beta) are only offered to users who are themselves running an Alpha/Beta build (the module knows its maturity from the manifest); stable users only see stable releases.
 - Check at most once per 24 hours (store `lastUpdateCheck` and `lastSeenVersion` in `settings.json`); any failure is silent.
-- Show a dismissible banner: "ScriptHub 26.12.24.2 is available (you have 26.12.24.1). [Release notes] [Skip this version]". Release notes opens the GitHub release page. Text adapts to how it was launched: launcher-pinned -> "Update `$HubVer` in your launcher"; Gallery install -> "Run `Update-Module ScriptHub`".
+- Show a dismissible banner: "ScriptHub 26.12.24.2 is available (you have 26.12.24.1). [Release notes] [Skip this version]". Release notes opens the GitHub release page. Text adapts to how it was launched: launcher-pinned -> "Update `$HubVer` in your launcher"; Gallery install -> an **Update...** button. It opens a small window with the commands (`Update-Module`, or `Install-Module` for a copy that did not come from `Install-Module`; optionally `Uninstall-Module` for older versions; then the same `Start-ScriptHub`) and copies them.
 - Never downloads or installs anything. No telemetry. Disabled by `-NoUpdateCheck` or `SCRIPTHUB_NO_UPDATE_CHECK=1`.
 
 ### 16.6 Headless mode
 - `Start-ScriptHub -LocalPath <dir> -Headless [-PassThru]` loads the module logic without WPF: builds the tree, parses scripts (tokens, metadata, param blocks), verifies hashes, and returns an object (file count, folder count, parse errors, badge summary, integrity results). Exit code/`$?` reflects errors. Used by CI and by Claude Code to verify changes without a display. Core logic (Private functions) must not reference WPF types so it can be unit-tested.
 
 ### 16.7 Update from the window (phase 8, not in the first stable release)
+> **Changed 2026-12-30:** the Update window of 16.5 shows and copies the commands instead, using only `Install-Module`,
+> `Update-Module` and `Uninstall-Module`. The rest of this section is only needed if ScriptHub is to run them itself.
+
 Extends 16.5, which until then only informs. Nothing is installed or removed without a click.
 - **Offer**: an Update button on the existing banner, next to Release notes and Skip this version. No prompt at startup. Gallery installs only: launchers with a blank `$HubVer` already get the newest release, and a pinned one is a deliberate choice.
 - **Check the Gallery, not only GitHub**: a GitHub Release exists before `publish.yml` is approved, so show the button only once the Gallery has that version. The rules of 16.5 stay: once per 24 h, in the background, silent on failure, pre-releases only for pre-release users, off with `-NoUpdateCheck`.

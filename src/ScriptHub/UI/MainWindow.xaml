@@ -85,6 +85,8 @@
                         Content="Skip this version" AutomationProperties.Name="Skip this version"/>
                 <Button x:Name="BtnReleaseNotes" DockPanel.Dock="Right" Style="{DynamicResource SmallButton}" Height="26" Margin="8,0,0,0"
                         Content="Release notes" AutomationProperties.Name="Release notes"/>
+                <Button x:Name="BtnUpdate" DockPanel.Dock="Right" Style="{DynamicResource AccentButton}" Height="26" Margin="8,0,0,0" Padding="12,0"
+                        Content="Update..." ToolTip="Show the commands that update ScriptHub" AutomationProperties.Name="Update ScriptHub"/>
                 <TextBlock Text="&#xE946;" FontFamily="{DynamicResource Font.Icons}" FontSize="14" Margin="0,0,10,0"
                            VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"/>
                 <TextBlock x:Name="TxtUpdateBanner" TextWrapping="Wrap" VerticalAlignment="Center"/>

@@ -291,7 +291,9 @@ function Show-ScriptHubUpdateNotice {
 
     $ui = $script:UI
     $kind = $(if ($Info.IsPrerelease) { ' (pre-release)' } else { '' })
-    $ui.TxtUpdateBanner.Text = 'ScriptHub {0}{1} is available (you have {2}). {3}' -f $Info.Version, $kind, $Info.Current, $Info.Hint
+    $ui.TxtUpdateBanner.Text = ('ScriptHub {0}{1} is available (you have {2}). {3}' -f $Info.Version, $kind, $Info.Current, $Info.Hint).TrimEnd()
+    $ui.BtnUpdate.Tag = [string]$Info.Version
+    $ui.BtnUpdate.Visibility = $(if ($Info.CanUpdate) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
     $ui.BtnReleaseNotes.Tag = $Info.Url
     $ui.BtnReleaseNotes.Visibility = $(if ($Info.Url) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
     $ui.BtnSkipVersion.Tag = [string]$Info.Version

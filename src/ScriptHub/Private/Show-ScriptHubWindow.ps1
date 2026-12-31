@@ -12,7 +12,10 @@ function Show-ScriptHubWindow {
         # Get-ScriptHubSource arguments, kept for Retry / Refresh of a GitHub source.
         [hashtable]$SourceArguments,
 
-        [switch]$NoUpdateCheck
+        [switch]$NoUpdateCheck,
+
+        # Only for the Start-ScriptHub line in the update window; Start-ScriptHub does the clearing.
+        [switch]$ClearCacheOnExit
     )
 
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
@@ -44,6 +47,7 @@ function Show-ScriptHubWindow {
         BadgeQueue  = New-Object 'System.Collections.Generic.Queue[object]'
         BadgeScanScheduled = $false
         SourceArguments = $SourceArguments
+        ClearCacheOnExit = [bool]$ClearCacheOnExit
         CurrentIntegrity = $null # Get-ScriptHubIntegrity result for the selected script
         RunBlock    = ''         # repo policy reason Run is not allowed (Get-ScriptHubRunBlock)
         UpdateJob   = $null      # Background.ps1
@@ -60,7 +64,7 @@ function Show-ScriptHubWindow {
         'ParamScroll', 'GridParams',
         'TxtStatusCount', 'TxtStatusSource', 'TxtStatusVersion', 'TxtStatusShell', 'StatusPwsh', 'TxtStatusPwsh', 'TxtStatusElevated',
         'Banner', 'TxtBanner', 'BtnBannerRetry', 'BtnBannerClose',
-        'UpdateBanner', 'TxtUpdateBanner', 'BtnReleaseNotes', 'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity',
+        'UpdateBanner', 'TxtUpdateBanner', 'BtnUpdate', 'BtnReleaseNotes', 'BtnSkipVersion', 'BtnUpdateClose', 'StatusIntegrity', 'TxtStatusIntegrity',
         'BtnMore', 'BtnFind', 'BtnEdit', 'TxtEditGlyph', 'TxtEditLabel', 'BtnVSCode', 'BtnGitHub', 'EditBanner', 'TxtEditState',
         'FindBar', 'TxtFind', 'TglFindCase', 'TglFindWord', 'TglFindRegex', 'TxtFindCount', 'BtnFindPrev', 'BtnFindNext', 'BtnFindClose', 'FindLayer'
     )
@@ -118,6 +122,9 @@ function Show-ScriptHubWindow {
         })
     $ui.BtnBannerClose.Add_Click({
             $script:UI.Banner.Visibility = [System.Windows.Visibility]::Collapsed
+        })
+    $ui.BtnUpdate.Add_Click({
+            try { Show-ScriptHubUpdateWindow -Version ([string]$this.Tag) } catch { Show-ScriptHubUiError -ErrorRecord $_ }
         })
     $ui.BtnReleaseNotes.Add_Click({
             try { Open-ScriptHubLink -Url ([string]$this.Tag) } catch { Show-ScriptHubUiError -ErrorRecord $_ }

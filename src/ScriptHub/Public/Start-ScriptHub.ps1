@@ -245,7 +245,7 @@ function Start-ScriptHub {
         }
 
         $tree = Get-ScriptTree -Root $source.Root -Include $source.Include -Exclude $source.Exclude
-        Show-ScriptHubWindow -Source $source -Tree $tree -Settings $settings -SourceArguments $sourceArguments -NoUpdateCheck:$NoUpdateCheck
+        Show-ScriptHubWindow -Source $source -Tree $tree -Settings $settings -SourceArguments $sourceArguments -NoUpdateCheck:$NoUpdateCheck -ClearCacheOnExit:$ClearCacheOnExit
         Save-ScriptHubSetting -Settings $settings
 
         if ($PassThru) {

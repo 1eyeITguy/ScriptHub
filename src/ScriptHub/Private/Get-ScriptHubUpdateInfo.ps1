@@ -69,24 +69,8 @@ function Get-ScriptHubInstallKind {
     return 'Launcher'
 }
 
-function Get-ScriptHubUpdateCommand {
-    # The update command of the tool that installed this copy. Both tools leave PSGetModuleInfo.xml in the module
-    # folder; the one from Install-PSResource names a PSResourceGet type.
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([string]$ModuleRoot = $script:ModuleRoot, [switch]$Prerelease)
-
-    $text = ''
-    try { $text = [System.IO.File]::ReadAllText((Join-Path $ModuleRoot 'PSGetModuleInfo.xml')) }
-    catch { Write-Verbose "No install information: $($_.Exception.Message)" }
-    if ($text.Contains('<T>Microsoft.PowerShell.PSResourceGet.')) {
-        return 'Update-PSResource ScriptHub' + $(if ($Prerelease) { ' -Prerelease' } else { '' })
-    }
-    return 'Update-Module ScriptHub' + $(if ($Prerelease) { ' -AllowPrerelease' } else { '' })
-}
-
 function Get-ScriptHubUpdateInfo {
-    # Returns @{ Version; Url; IsPrerelease; Current; Hint } when a newer release should be offered, else $null.
+    # Returns @{ Version; Url; IsPrerelease; Current; CanUpdate; Hint } when a newer release should be offered, else $null.
     # Asks GitHub at most once per 24 hours (results are kept in Settings); never throws.
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -136,15 +120,15 @@ function Get-ScriptHubUpdateInfo {
         if ($Settings['LatestIsPrerelease'] -eq $true -and $Maturity -eq 'Stable') { return $null }
 
         if (-not $InstallKind) { $InstallKind = Get-ScriptHubInstallKind }
-        $hint = 'Update $HubVer in your launcher to v{0}.' -f $latestVersion.Text
-        if ($InstallKind -eq 'Gallery') {
-            $hint = 'Run {0} to update.' -f (Get-ScriptHubUpdateCommand -Prerelease:($Settings['LatestIsPrerelease'] -eq $true))
-        }
+        # Installed copies get the Update button (Update.ps1); a launcher picks its own version.
+        $canUpdate = ($InstallKind -eq 'Gallery')
+        $hint = $(if ($canUpdate) { '' } else { 'Update $HubVer in your launcher to v{0}.' -f $latestVersion.Text })
         return [pscustomobject]@{
             Version      = $latestVersion.Text
             Url          = [string]$Settings['LatestVersionUrl']
             IsPrerelease = ($Settings['LatestIsPrerelease'] -eq $true)
             Current      = $CurrentVersion
+            CanUpdate    = $canUpdate
             Hint         = $hint
         }
     }

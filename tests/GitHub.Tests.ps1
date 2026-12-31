@@ -658,7 +658,7 @@ Describe 'Update notice' {
             Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion $C -Maturity $M -InstallKind 'Gallery' -ReleasesJson $J
         }
         $info.Version | Should -Be $Expected
-        $info.Hint.Contains('-AllowPrerelease') | Should -Be ($Pre -eq 'true')
+        $info.CanUpdate | Should -BeTrue
     }
 
     It 'Stable sees only stable releases' {
@@ -667,19 +667,7 @@ Describe 'Update notice' {
             Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery' -ReleasesJson $J
         }
         $info.Version | Should -Be '1.0.1'
-        $info.Hint | Should -Match 'Update-Module'
-    }
-
-    It 'shows the update command of the tool that installed ScriptHub: <Expected>' -ForEach @(
-        @{ Xml = '<T>Microsoft.PowerShell.PSResourceGet.UtilClasses.ResourceType</T>'; Pre = $false; Expected = 'Update-PSResource ScriptHub' }
-        @{ Xml = '<T>Microsoft.PowerShell.PSResourceGet.UtilClasses.ResourceType</T>'; Pre = $true; Expected = 'Update-PSResource ScriptHub -Prerelease' }
-        @{ Xml = '<S N="PackageManagementProvider">NuGet</S>'; Pre = $true; Expected = 'Update-Module ScriptHub -AllowPrerelease' }
-        @{ Xml = ''; Pre = $false; Expected = 'Update-Module ScriptHub' }
-    ) {
-        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $null = New-Item -ItemType Directory -Path $folder
-        if ($Xml) { [System.IO.File]::WriteAllText((Join-Path $folder 'PSGetModuleInfo.xml'), $Xml) }
-        InModuleScope ScriptHub -Parameters @{ F = $folder; P = $Pre } { param($F, $P) Get-ScriptHubUpdateCommand -ModuleRoot $F -Prerelease:$P } | Should -BeExactly $Expected
+        $info.Hint | Should -BeNullOrEmpty
     }
 
     It 'Alpha/Beta see pre-releases too; launcher users get the $HubVer hint' {
@@ -690,6 +678,7 @@ Describe 'Update notice' {
         $info.Version | Should -Be '1.1.0-beta2'
         $info.IsPrerelease | Should -BeTrue
         $info.Hint | Should -Match 'HubVer'
+        $info.CanUpdate | Should -BeFalse
     }
 
     It 'nothing when current, skipped, or a development build' {

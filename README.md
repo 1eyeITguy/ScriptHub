@@ -60,16 +60,20 @@ Start-ScriptHub -LocalPath \\fileserver\it\scripts
 
 ### From the PowerShell Gallery
 
-Available from version 1.0.0-beta1 on. In PowerShell 7:
+Available from version 1.0.0-beta1 on:
 
 ```powershell
-Install-PSResource ScriptHub -Prerelease      # leave out -Prerelease once 1.0.0 is out
+Install-Module ScriptHub -Scope CurrentUser -AllowPrerelease      # leave out -AllowPrerelease once 1.0.0 is out
 Start-ScriptHub -Owner contoso -Repo it-scripts
 ```
 
-In Windows PowerShell 5.1, stable versions install with `Install-Module ScriptHub -Scope CurrentUser`. A pre-release
-needs a newer PowerShellGet first: `Install-Module PowerShellGet -Scope CurrentUser -Force`, open a new window, then
-`Install-Module ScriptHub -Scope CurrentUser -AllowPrerelease`.
+This is the same in PowerShell 7 and Windows PowerShell 5.1, but each has its own modules: install it in the one you
+use. In 5.1, `-AllowPrerelease` needs a newer PowerShellGet first: `Install-Module PowerShellGet -Scope CurrentUser
+-Force`, then open a new window.
+
+When a newer version is out, ScriptHub shows a notice. Its **Update...** button copies the commands that update
+ScriptHub, optionally remove older versions, and open it again with the same scripts. Stable versions are only offered
+stable updates; a Beta is offered newer Betas and the stable release. ScriptHub never installs anything itself.
 
 **Windows PowerShell 5.1 blocks all modules like this one by default** ("running scripts is disabled on this system").
 Allow them for your account with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or for one session with
