@@ -6,6 +6,8 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 
 ## [Unreleased]
 
+## [1.0.0-beta4] - 2026-12-31
+
 ### Added
 
 - About: a **Check for updates** button. It asks GitHub right away instead of once per 24 hours, also shows a version you
@@ -210,7 +212,8 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
   - Pester tests (run under both 5.1 and 7), PSScriptAnalyzer settings with 5.1 compatibility rules, and CI workflow.
   - `build/New-ScriptHubVersion.ps1` for date-based versions.
 
-[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta3...HEAD
+[Unreleased]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta4...HEAD
+[1.0.0-beta4]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta3...v1.0.0-beta4
 [1.0.0-beta3]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta2...v1.0.0-beta3
 [1.0.0-beta2]: https://github.com/1eyeITguy/ScriptHub/compare/v1.0.0-beta1...v1.0.0-beta2
 [1.0.0-beta1]: https://github.com/1eyeITguy/ScriptHub/compare/v26.12.26.3...v1.0.0-beta1
