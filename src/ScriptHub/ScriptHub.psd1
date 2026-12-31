@@ -19,7 +19,6 @@
 
     PrivateData          = @{
         PSData = @{
-            Prerelease   = 'beta4'
             Tags         = @('WPF', 'GUI', 'Scripts', 'GitHub', 'Windows', 'PSEdition_Desktop', 'PSEdition_Core')
             LicenseUri   = 'https://github.com/1eyeITguy/ScriptHub/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/1eyeITguy/ScriptHub'
