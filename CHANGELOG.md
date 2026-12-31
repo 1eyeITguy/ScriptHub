@@ -11,6 +11,11 @@ from 1.0.0-beta1 on. The first alphas had date-based versions (`26.12.26.N`) and
 - About: a **Check for updates** button. It asks GitHub right away instead of once per 24 hours, also shows a version you
   skipped, and says so when GitHub can't be reached.
 
+### Fixed
+
+- An installed copy is only offered a version once the PowerShell Gallery has it. A release is on GitHub a little
+  earlier, and the update commands failed until then.
+
 ## [1.0.0-beta3] - 2026-12-31
 
 ### Added

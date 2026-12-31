@@ -48,7 +48,7 @@ function Get-ScriptHubUserAgent {
 
 function Save-ScriptHubDownload {
     # GET Uri. With -OutFile streams to a file and returns the file path; otherwise returns the body as UTF-8 text.
-    # Every response (after redirects) must come from a GitHub host. Errors are rethrown with a readable message
+    # Every response (after redirects) must come from AllowedHost (default: GitHub). Errors are rethrown with a readable message
     # and Data['Kind'] = 'NotFound' | 'Auth' | 'RateLimit' | 'Network' | 'Server' | 'Other'.
     [CmdletBinding()]
     param(
@@ -57,6 +57,7 @@ function Save-ScriptHubDownload {
         [AllowNull()][AllowEmptyString()][string]$Token,
         [string]$Accept = '*/*',
         [int]$TimeoutSec = 60,
+        [string[]]$AllowedHost = $script:GitHubHosts,
         [AllowNull()][hashtable]$Progress
     )
 
@@ -85,7 +86,7 @@ function Save-ScriptHubDownload {
 
         $finalUri = $response.ResponseUri
         if ($finalUri.Scheme -eq 'https' -or $finalUri.Scheme -eq 'http') {
-            if ($finalUri.Scheme -ne 'https' -or $script:GitHubHosts -notcontains $finalUri.Host.ToLowerInvariant()) {
+            if ($finalUri.Scheme -ne 'https' -or $AllowedHost -notcontains $finalUri.Host.ToLowerInvariant()) {
                 $hostError = New-Object System.InvalidOperationException -ArgumentList ('Refusing a download that was redirected away from GitHub (to {0}).' -f $finalUri.Host)
                 $hostError.Data['Kind'] = 'Other'
                 throw $hostError

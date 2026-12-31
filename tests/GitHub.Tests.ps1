@@ -640,6 +640,8 @@ Describe 'Update notice' {
 '@
     }
 
+    BeforeEach { Mock -ModuleName ScriptHub Test-ScriptHubGalleryVersion { $true } }   # no network
+
     It 'orders alpha, beta, rc and stable, and ignores date versions' {
         InModuleScope ScriptHub {
             $keys = @('v1.0.0-alpha9', '1.0.0-beta1', 'v1.0.0-beta2', 'v1.0.0-beta10', 'v1.0.0-rc1', 'v1.0.0', 'v1.0.1-beta1', 'v1.10.0') | ForEach-Object { (ConvertTo-ScriptHubReleaseVersion -Tag $_).Key }
@@ -707,6 +709,22 @@ Describe 'Update notice' {
         Should -Invoke -ModuleName ScriptHub Save-ScriptHubDownload -Times 1 -Exactly
     }
 
+    It 'offers an installed copy only what the Gallery has, and looks again in an hour' {
+        InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
+            param($J)
+            Mock Test-ScriptHubGalleryVersion { $Version -ne '1.1.0-beta2' }
+            $settings = @{}
+            (Get-ScriptHubUpdateInfo -Settings $settings -CurrentVersion '1.0.0-beta1' -Maturity 'Beta' -InstallKind 'Gallery' -ReleasesJson $J).Version | Should -Be '1.1.0-beta1'
+            ([datetime]::UtcNow - (ConvertTo-ScriptHubUtcDate -Value $settings.LastUpdateCheck)).TotalHours | Should -BeGreaterThan 22
+            (Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.0-beta1' -Maturity 'Beta' -InstallKind 'Launcher' -ReleasesJson $J).Version | Should -Be '1.1.0-beta2'
+
+            Mock Test-ScriptHubGalleryVersion { $false }
+            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery' -ReleasesJson $J | Should -BeNullOrEmpty
+            Mock Test-ScriptHubGalleryVersion { throw 'unreachable' }
+            Get-ScriptHubUpdateInfo -Settings @{} -CurrentVersion '1.0.0' -Maturity 'Stable' -InstallKind 'Gallery' -ReleasesJson $J | Should -BeNullOrEmpty
+        }
+    }
+
     It '-Force asks now, offers a skipped version, and reports a failure' {
         InModuleScope ScriptHub -Parameters @{ J = $script:Releases } {
             param($J)
@@ -730,6 +748,22 @@ Describe 'Update notice' {
                 Test-ScriptHubUpdateCheckDisabled | Should -BeFalse
             }
             finally { $env:SCRIPTHUB_NO_UPDATE_CHECK = $saved }
+        }
+    }
+}
+
+Describe 'PowerShell Gallery lookup' {
+    It 'tells listed, missing and unlisted versions apart, and sends no token' {
+        InModuleScope ScriptHub {
+            Mock Save-ScriptHubDownload { '<d:Published m:type="Edm.DateTime">2026-12-31T15:17:59.883</d:Published>' }
+            Test-ScriptHubGalleryVersion -Version '1.0.0-beta3' | Should -BeTrue
+            Should -Invoke Save-ScriptHubDownload -Times 1 -Exactly -ParameterFilter { $Uri -like "https://www.powershellgallery.com/*Version='1.0.0-beta3')" -and -not $Token }
+            Mock Save-ScriptHubDownload { '<d:Published m:type="Edm.DateTime">1900-01-01T00:00:00</d:Published>' }
+            Test-ScriptHubGalleryVersion -Version '1.0.0-beta3' | Should -BeFalse
+            Mock Save-ScriptHubDownload { $e = New-Object System.InvalidOperationException 'x'; $e.Data['Kind'] = 'NotFound'; throw $e }
+            Test-ScriptHubGalleryVersion -Version '1.0.0-beta4' | Should -BeFalse
+            Mock Save-ScriptHubDownload { throw 'timeout' }
+            { Test-ScriptHubGalleryVersion -Version '1.0.0-beta4' } | Should -Throw '*Gallery could not be reached*'
         }
     }
 }

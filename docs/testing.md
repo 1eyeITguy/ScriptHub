@@ -52,6 +52,6 @@ Do these after publishing, once in PowerShell 7 and once in Windows PowerShell 5
 
 ## Once
 
-- [ ] As SYSTEM (`psexec -s -i powershell`): the window opens, "Elevated: SYSTEM", Run makes no UAC prompt
-- [ ] Windows High Contrast on (Settings > Accessibility > Contrast themes): ScriptHub uses the contrast colors
-- [ ] A launcher copied from the template for a different repo (`$Owner`, `$Repo`, `$Path`) works the same
+- [x] As SYSTEM (`psexec -s -i powershell`): the window opens, "Elevated: SYSTEM", Run makes no UAC prompt
+- [x] Windows High Contrast on (Settings > Accessibility > Contrast themes): ScriptHub uses the contrast colors
+- [x] A launcher copied from the template for a different repo (`$Owner`, `$Repo`, `$Path`) works the same

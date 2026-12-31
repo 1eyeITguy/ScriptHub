@@ -69,8 +69,26 @@ function Get-ScriptHubInstallKind {
     return 'Launcher'
 }
 
+function Test-ScriptHubGalleryVersion {
+    # Is this version on the PowerShell Gallery (and not unlisted)? A GitHub release exists before its Gallery package:
+    # publish.yml waits for approval. Throws when the Gallery can't be reached.
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory = $true)][string]$Version, [int]$TimeoutSec = 3)
+
+    $uri = "https://www.powershellgallery.com/api/v2/Packages(Id='ScriptHub',Version='{0}')" -f $Version
+    try { $entry = Save-ScriptHubDownload -Uri $uri -AllowedHost 'www.powershellgallery.com' -TimeoutSec $TimeoutSec }
+    catch {
+        if ($_.Exception.Data['Kind'] -eq 'NotFound') { return $false }
+        Write-Verbose "PowerShell Gallery: $($_.Exception.Message)"
+        throw 'The PowerShell Gallery could not be reached.'
+    }
+    return ($entry -notmatch '<d:Published[^>]*>1900-')   # unlisted packages get this date
+}
+
 function Get-ScriptHubUpdateInfo {
     # Returns @{ Version; Url; IsPrerelease; Current; CanUpdate; Hint } when a newer release should be offered, else $null.
+    # An installed copy is only offered versions that the PowerShell Gallery has.
     # Asks GitHub at most once per 24 hours (results are kept in Settings); never throws.
     # -Force (About > Check for updates) asks now, ignores "Skip this version", and throws when GitHub can't be reached.
     [CmdletBinding()]
@@ -89,20 +107,31 @@ function Get-ScriptHubUpdateInfo {
         $current = ConvertTo-ScriptHubReleaseVersion -Tag $CurrentVersion
         $currentKey = $(if ($current) { $current.Key } else { [version]'0.0.0.0' })   # date version: older than any release
 
+        if (-not $InstallKind) { $InstallKind = Get-ScriptHubInstallKind }
         $lastCheck = ConvertTo-ScriptHubUtcDate -Value $Settings['LastUpdateCheck']
         if ($null -eq $lastCheck) { $lastCheck = [datetime]::MinValue }
         $due = ($Force -or $ReleasesJson -or ([datetime]::UtcNow - $lastCheck).TotalHours -ge 24)
 
         if ($due) {
+            $timeout = $(if ($Force) { 10 } else { 3 })
             $Settings['LastUpdateCheck'] = [datetime]::UtcNow.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
             $json = $ReleasesJson
             if (-not $json) {
                 $repo = $script:ModuleInfo.ProjectUri -replace '^https://github\.com/', ''
-                $json = Save-ScriptHubDownload -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $repo) -Accept 'application/vnd.github+json' -TimeoutSec $(if ($Force) { 10 } else { 3 })
+                $json = Save-ScriptHubDownload -Uri ('https://api.github.com/repos/{0}/releases?per_page=30' -f $repo) -Accept 'application/vnd.github+json' -TimeoutSec $timeout
             }
             $releases = @(ConvertFrom-Json -InputObject $json)
             if ($releases.Count -eq 1 -and $releases[0] -is [array]) { $releases = @($releases[0]) }
             $latest = Select-ScriptHubLatestRelease -Releases $releases -AllowPrerelease:($Maturity -ne 'Stable')
+            for ($tries = 0; $InstallKind -eq 'Gallery' -and $latest -and $latest.Key -gt $currentKey; $tries++) {
+                if ($tries -lt 3 -and (Test-ScriptHubGalleryVersion -Version $latest.Version -TimeoutSec $timeout)) { break }
+                # Not there (yet): offer the next older release, and look again in an hour instead of a day.
+                $Settings['LastUpdateCheck'] = [datetime]::UtcNow.AddHours(-23).ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+                if ($tries -ge 3) { $latest = $null; break }
+                $missing = $latest.Version
+                $releases = @($releases | Where-Object { ([string](Get-ScriptHubJsonValue -Object $_ -Name 'tag_name')).Trim() -replace '^v', '' -ne $missing })
+                $latest = Select-ScriptHubLatestRelease -Releases $releases -AllowPrerelease:($Maturity -ne 'Stable')
+            }
             if ($latest) {
                 $Settings['LatestVersion'] = [string]$latest.Version
                 $Settings['LatestVersionUrl'] = $latest.Url
@@ -120,7 +149,6 @@ function Get-ScriptHubUpdateInfo {
         if (-not $Force -and [string]$Settings['SkippedVersion'] -eq $latestVersion.Text) { return $null }
         if ($Settings['LatestIsPrerelease'] -eq $true -and $Maturity -eq 'Stable') { return $null }
 
-        if (-not $InstallKind) { $InstallKind = Get-ScriptHubInstallKind }
         # Installed copies get the Update button (Update.ps1); a launcher picks its own version.
         $canUpdate = ($InstallKind -eq 'Gallery')
         $hint = $(if ($canUpdate) { '' } else { 'Update $HubVer in your launcher to v{0}.' -f $latestVersion.Text })
